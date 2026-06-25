@@ -11,11 +11,12 @@ ann_catch_vec = c("status-quo")
 # -------------------------------------------------------------------------
 # First, define no closure scenarios:
 closed_flt_vec = "none"
-scen_df1 = expand.grid(stock = stock_vec, ann_catch = ann_catch_vec, closed_flt = closed_flt_vec)
+scen_df1 = expand.grid(stock = stock_vec, ann_catch = ann_catch_vec, closed_flt = closed_flt_vec,
+                       stringsAsFactors = FALSE)
 
 # -------------------------------------------------------------------------
 # Second, define closure scenarios:
-closed_flt_vec = c("all", "PS", "BB", "LL", "OTH") # fleet closed
+closed_flt_vec = c("all", "PS", "BB", "LL") # fleet closed
 closed_qtr_vec = 1:4 # quarter closed
 closed_str_day_vec = 1 # start day closure
 closed_end_day_vec = seq(from = 20, to = 60, by = 20) # end day closure
@@ -24,9 +25,10 @@ catch_dist_type_vec = c("quarter", "year") # type of redistribution of 'closed' 
 scen_df2 = expand.grid(stock = stock_vec, ann_catch = ann_catch_vec, closed_flt = closed_flt_vec,
                        closed_qtr = closed_qtr_vec, closed_str_day = closed_str_day_vec,
                        closed_end_day = closed_end_day_vec, catch_dist_prop = catch_dist_prop_vec,
-                       catch_dist_type = catch_dist_type_vec)
+                       catch_dist_type = catch_dist_type_vec,
+                       stringsAsFactors = FALSE)
 # Remove OTH scenarios for SKJ, since that fleet is absent:
-scen_df2 = scen_df2 %>% filter_out(stock == "SKJ" & closed_flt == "OTH")
+# scen_df2 = scen_df2 %>% filter_out(stock == "SKJ" & closed_flt == "OTH")
 
 # -------------------------------------------------------------------------
 # Merge 
