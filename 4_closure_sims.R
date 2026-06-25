@@ -1,0 +1,299 @@
+# Run simulations
+rm(list = ls())
+require(snowfall)
+source("2_set_params.R")
+source("aux_functions.R")
+
+# Create folders to save results:
+dir.create("sims", showWarnings = FALSE)
+dir.create(file.path("sims", "SSB"), showWarnings = FALSE)
+dir.create(file.path("sims", "R"), showWarnings = FALSE)
+dir.create(file.path("sims", "F"), showWarnings = FALSE)
+dir.create(file.path("sims", "inputC"), showWarnings = FALSE)
+dir.create(file.path("sims", "predC"), showWarnings = FALSE)
+
+# Read scenarios df:
+scen_df = readRDS(file.path("inputs", "scen_df.rds"))
+# Number of cores:
+n_cores = 13
+
+# -------------------------------------------------------------------------
+# Start running simulation in parallel:
+
+snowfall::sfInit(parallel=TRUE, cpus=n_cores)
+snowfall::sfExportAll()
+trash = snowfall::sfLapply(1:nrow(scen_df), function(i_scen) {
+
+  # Load libraries:
+  require(dplyr)
+  
+  # Filter chosen scenario:
+  this_scen = scen_df %>% slice(i_scen)
+  
+  # Extract information:
+  stock_name = this_scen$stock
+  c_fleet = this_scen$closed_flt # closed fleet ('all', 'none', or any category in fleet_cat)
+  c_qtr = this_scen$closed_qtr # closed quarter (ignored if c_fleet == 'none'). only one quarter can be closed by now
+  c_days = c(start = this_scen$closed_str_day, end = this_scen$closed_end_day) # start and end closure day (ignored if c_fleet == 'none')
+  c_dist_prop = this_scen$catch_dist_prop # catch redistribution proportion: 0-1 (ignored if c_fleet == 'none')
+  c_dist_type = this_scen$catch_dist_type # catch redistribution type: 'quarter' or 'year' (ignored if c_fleet == 'none')
+  ann_catch_type = this_scen$ann_catch # 'status-quo' or 'msy'
+  
+  # -------------------------------------------------------------------------
+  # Load input data for selected stock:
+  load(file.path("inputs", paste0("SS_input_", stock_name, ".RData")))
+  n_mods = length(save_ss_input)
+  
+  # Create objects to save results:
+  save_SSB = list()
+  save_R = list()
+  save_F = list()
+  save_inputC = list()
+  save_predC = list()
+  for(m in 1:n_mods) {
+    
+    # Extract objects from list:
+    my_input = save_ss_input[[m]]
+    list2env(my_input, envir = .GlobalEnv)
+    
+    # Construct projected catch (tons) matrix: per fleet, quarter, day
+    # No need to do it year-specific since catch patterns will be the same over years
+    fleet_proj = array(NA, dim = c(n_fleets, n_qtrs, n_days_qtr),
+                       dimnames = list(fleet_names,
+                                       paste0("Q", 1:n_qtrs), 
+                                       paste0("D", 1:n_days_qtr)) )
+    # Select starting annual catch:
+    if(ann_catch_type == 'status-quo') ann_catch = ann_catch_sq
+    if(ann_catch_type == 'msy') ann_catch = ann_catch_msy
+    
+    for(f in 1:n_fleets) {
+      # Calculate catch per quarter:
+      quarter_catch = ann_catch*catch_flt_prop[f]*catch_flt_seas_prop[,f] 
+      # Calculate catch per quarter per day
+      tmp_mat = matrix(NA, ncol = n_days_qtr, nrow = n_qtrs)
+      for(q in 1:n_qtrs) {
+        daily_catch = rep(quarter_catch[q]*(1/n_days_qtr), times = n_days_qtr)
+        
+        if(c_fleet == 'none') { # no closure
+          tmp_mat[q,] = daily_catch
+        } else { # some type of closure
+          
+          if(q == c_qtr) { # quarter closed
+            if(c_fleet == 'all' | c_fleet == fleet_cat[[stock_name]][f]) { # close all or any fleet
+              closed_days = c_days['start']:c_days['end']
+              open_days = (1:n_days_qtr)[-closed_days] # open days in quarter
+              n_open_days = length(open_days) 
+              closed_catch = sum(daily_catch[closed_days]) # aggregated
+              daily_catch[c_days['start']:c_days['end']] = 0 # zero catch for closed days
+            }
+            tmp_mat[q,] = daily_catch
+          } else {
+            tmp_mat[q,] = daily_catch
+          }
+          
+        } # some type closure cond
+      } # quarter loop
+      
+      # Redistribute closed catch:
+      if(c_fleet == 'all' | c_fleet == fleet_cat[[stock_name]][f]) {
+        redist_catch = closed_catch * c_dist_prop # proportion of catch that will be redistributed
+        if(c_dist_type == 'quarter') tmp_mat[c_qtr, open_days] = tmp_mat[c_qtr, open_days] + redist_catch/n_open_days
+        if(c_dist_type == 'year') {
+          redist_daily_catch = redist_catch/(n_open_days + (n_qtrs - 1)*n_days_qtr)
+          for(q in 1:n_qtrs) {
+            if(q == c_qtr) tmp_mat[q, open_days] = tmp_mat[q, open_days] + redist_daily_catch
+            else tmp_mat[q, ] = tmp_mat[q, ] + redist_daily_catch
+          }
+        }
+      }
+      
+      # Save it:
+      fleet_proj[f,,] = tmp_mat
+      
+    } # fleet loop
+    
+    # -------------------------------------------------------------------------
+  
+    # Construct array to track N:
+    N_track = array(NA, dim = c(n_yrs, n_qtrs, n_days_qtr, n_sages),
+                    dimnames = list(paste0("Y", 1:n_yrs), 
+                                    paste0("Q", 1:n_qtrs), 
+                                    paste0("D", 1:n_days_qtr),  
+                                    paste0("A", all_new_ages)) )
+    
+    # Initizalize N_track array (first day, quarter, year:
+    for(k in 1:n_ages) { 
+      N_track[1,1,1,(4*(k-1)+2):(4*(k-1)+5)] = rev(N_init[,k])
+    }
+    # Calculate SSB at start of quarter:
+    SSB_start = sum(N_track[1,1,1,] * wt_at_age[1, ] * mat_at_age[1, ], na.rm = TRUE) # note that first age == NA
+    # Calculate recruitment (rec quarter factor applied) and fill first day and first age in N_track:
+    N_track[1,1,1,1] = rec_qtr[1] * BH_fun(R0, SSB0, h_par, SSB_start) 
+    
+    
+    # -------------------------------------------------------------------------
+    # Start N and F dynamics:
+    
+    # Create array to track daily F:
+    F_track = array(NA, dim = c(n_fleets, n_yrs, n_qtrs, n_days_qtr),
+                    dimnames = list(fleet_names,
+                                    paste0("Y", 1:n_yrs), 
+                                    paste0("Q", 1:n_qtrs), 
+                                    paste0("D", 1:n_days_qtr)) )
+    
+    # Create array to track predicted Catch:
+    predC_track = array(0, dim = c(n_fleets, n_yrs, n_qtrs, n_days_qtr),
+                        dimnames = list(fleet_names,
+                                        paste0("Y", 1:n_yrs), 
+                                        paste0("Q", 1:n_qtrs), 
+                                        paste0("D", 1:n_days_qtr)) )
+    
+    for(y in 1:n_yrs) {
+      for(q in 1:n_qtrs) {
+        for(d in 1:n_days_qtr) {
+          
+          track_faa = numeric(n_sages)
+          for(f in 1:n_fleets) {
+            
+            sel_f <- sel_at_age[f,d,] # sel at age for fleet
+            target_catch <- fleet_proj[f,q,d] # daily catch in tonnes
+            N_curr = N_track[y,q,d,] # N at age
+            wt_f = wt_at_age_flt[f,d,]
+            
+            if (target_catch <= 0) {
+              F_track[f,y,q,d] = 0 # zero F if zero catch (due to closure or whatever)
+            } else { # if positive catch
+              f_lo <- 0; f_hi <- 0.1 # daily F, should be small since daily
+              for (iter in 1:60) { # find F iteratively
+                f_mid <- (f_lo + f_hi) / 2
+                F_d   <- f_mid * sel_f   # daily F-at-age (scaled to year)
+                Z_d   <- F_d + M_track*dt # daily M and F
+                C_est <- sum((F_d / Z_d) * N_curr * (1 - exp(-Z_d)) * wt_f) 
+                if (C_est < target_catch) f_lo <- f_mid else f_hi <- f_mid
+              }
+              F_track[f,y,q,d] <- (f_lo + f_hi) / 2
+              predC_track[f,y,q,d] = C_est
+            }
+            # Aggregate Fs to get track_faa:
+            track_faa = track_faa + F_track[f,y,q,d]*sel_f
+          } # fleet loop
+          
+          # Calculate n-at-age for next step:
+          next_n = N_track[y,q,d,]*exp(-( track_faa + M_track*dt ))
+          if(d == n_days_qtr){  # if last day of quarter
+            plus_n = next_n[n_sages] + next_n[n_sages-1] # calculate plus group
+            next_n = next_n[-c(n_sages-1, n_sages)] # remove last two ages
+            next_n = c(next_n, plus_n) # add plus group
+            next_n = c(NA, next_n) # add NA to match dimensions
+            SSB_d = sum(next_n * wt_at_age[d, ] * mat_at_age[d, ], na.rm = TRUE) # note that first age == NA
+            if(q == n_qtrs) { # use Q1 fraction 
+              rec_d = rec_qtr[1] * BH_fun(R0, SSB0, h_par, SSB_d)  # calculate recruitment
+              next_n[1] = rec_d # add recruitment
+              if(y == n_yrs) {
+                break # stop loop
+              } else {
+                N_track[y+1,1,1,] = next_n # put it in first day first quarter
+              }
+            } else { # use fraction next quarter
+              rec_d = rec_qtr[q+1] * BH_fun(R0, SSB0, h_par, SSB_d)  # calculate recruitment
+              next_n[1] = rec_d # add recruitment
+              N_track[y,q+1,1,] = next_n # put it in first day
+            }
+          } else { # same quarter
+            N_track[y,q,d+1,] = next_n
+          }
+          
+        } # day loop
+        
+        # cat("Year_", y, "and Quarter_", q, "ready.", "\n")
+        
+      } # quarter loop
+    } # year loop
+    
+  
+    # -------------------------------------------------------------------------
+    # Extract SSB at every time step:
+    
+    # Create array :
+    SSB_track = array(NA, dim = c(n_yrs, n_qtrs, n_days_qtr),
+                      dimnames = list(paste0("Y", 1:n_yrs), 
+                                      paste0("Q", 1:n_qtrs),
+                                      paste0("D", 1:n_days_qtr)) )
+    
+    for(y in 1:n_yrs) {
+      for(q in 1:n_qtrs) {
+        for(d in 1:n_days_qtr) {
+          SSB_track[y,q,d] = sum(N_track[y,q,d,] * wt_at_age[d, ] * mat_at_age[d, ]) 
+        }
+      }
+    }
+    
+    # Extract R every year/quarter:
+    
+    # Create array :
+    R_track = array(NA, dim = c(n_yrs, n_qtrs),
+                    dimnames = list(paste0("Y", 1:n_yrs), 
+                                    paste0("Q", 1:n_qtrs)) )
+    
+    for(y in 1:n_yrs) {
+      for(q in 1:n_qtrs) {
+        R_track[y,q] = N_track[y,q,1,1] # first age, first day of every quarter
+      }
+    }
+    
+    # -------------------------------------------------------------------------
+    # Format input Catch, pred Catch, SSB, F, R for plotting:
+    
+    # SSB format:
+    SSB_df = as.data.frame(as.table(SSB_track), stringsAsFactors = FALSE)
+    colnames(SSB_df) = c("Year", "Quarter", "Day", "Value")
+    save_SSB[[m]] = SSB_df %>% mutate(scen = i_scen, model = mod_name) 
+    
+    # R format:
+    R_df = as.data.frame(as.table(R_track), stringsAsFactors = FALSE)
+    colnames(R_df) = c("Year", "Quarter", "Value")
+    save_R[[m]] = R_df %>% mutate(scen = i_scen, model = mod_name) 
+    
+    # F format:
+    F_df = as.data.frame(as.table(F_track), stringsAsFactors = FALSE)
+    colnames(F_df) = c("Fleet", "Year", "Quarter", "Day", "Value")
+    # Aggregate to save storage space:
+    F_df = F_df %>% group_by(Year, Quarter, Day) %>% summarise(Value = sum(Value), .groups = "drop")
+    save_F[[m]] = F_df %>% mutate(scen = i_scen, model = mod_name) 
+    
+    # input Catch format:
+    inputC_df = as.data.frame(as.table(fleet_proj), stringsAsFactors = FALSE)
+    colnames(inputC_df) = c("Fleet", "Quarter", "Day", "Value")
+    save_inputC[[m]] = inputC_df %>% mutate(scen = i_scen, model = mod_name)
+    
+    # pred Catch format:
+    predC_df = as.data.frame(as.table(predC_track), stringsAsFactors = FALSE)
+    colnames(predC_df) = c("Fleet", "Year", "Quarter", "Day", "Value")
+    save_predC[[m]] = predC_df %>% filter(Year == "Y1") %>% select(-Year) %>% # only first year 
+      mutate(scen = i_scen, model = mod_name) 
+    
+    # Remove my_input object just in case
+    rm(list = names(my_input))
+    
+    # cat("Model_", m, "ready.", "\n")
+    
+  }
+  
+  # Merge output df:
+  save_SSB = bind_rows(save_SSB)
+  save_R = bind_rows(save_R)
+  save_F = bind_rows(save_F)
+  save_inputC = bind_rows(save_inputC)
+  save_predC = bind_rows(save_predC)
+  
+  # Save outputs
+  saveRDS(save_SSB, file = file.path("sims", "SSB", paste0("sim_", i_scen, ".RDS")))
+  saveRDS(save_R, file = file.path("sims", "R", paste0("sim_", i_scen, ".RDS")))
+  saveRDS(save_F, file = file.path("sims", "F", paste0("sim_", i_scen, ".RDS")))
+  saveRDS(save_inputC, file = file.path("sims", "inputC", paste0("sim_", i_scen, ".RDS")))
+  saveRDS(save_predC, file = file.path("sims", "predC", paste0("sim_", i_scen, ".RDS")))
+
+} )# parallel loop over sims
+
+# Stop cluster
+snowfall::sfStop()  

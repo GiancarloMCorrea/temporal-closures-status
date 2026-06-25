@@ -55,12 +55,20 @@ n_fleets = nrow(fleet_info)
 fleet_names = fleet_info %>% pull(fleetname)
 names(fleet_names) = fleet_cat[[stock_name]]
 
+# Define annual catch
+ann_catch_type = "status-quo" # 'status-quo' or 'msy'
+
 # Define closure parameters:
-c_fleet = "none" # closed fleet ('all', 'none', or any category in fleet_cat)
-c_qtr = 1 # closed quarter (ignored if c_fleet == 'none')
-c_days = c(start = 1, end = 30) # start and end closure day (ignored if c_fleet == 'none')
-c_dist_prop = 0.5 # catch redistribution proportion: 0-1 (ignored if c_fleet == 'none')
-c_dist_type = "quarter" # catch redistribution type: 'quarter' or 'year' (ignored if c_fleet == 'none')
+c_fleet = "all" # closed fleet ('all', 'none', or any category in fleet_cat)
+c_qtr = 1 # closed quarter (ignored if c_fleet == 'none'). only one quarter can be closed by now
+c_days = c(start = 1, end = 60) # start and end closure day (ignored if c_fleet == 'none')
+c_dist_prop = 1 # catch redistribution proportion: 0-1 (ignored if c_fleet == 'none')
+c_dist_type = "year" # catch redistribution type: 'quarter' or 'year' (ignored if c_fleet == 'none')
+
+# Add stop to avoid errors:
+if(length(c_days['start']:c_days['end']) > n_days_qtr) {
+  stop("Number of closed days in a quarter cannot be larger than the total number of days in a quarter.")
+}
 
 # Extract growth parameters:
 Linf = mymod$parameters["L_at_Amax_Fem_GP_1", "Value"]
@@ -78,12 +86,13 @@ bin_mids = mymod$biology$Len_mean
 n_lenbins = length(bin_breaks)
 mat_l50 = mymod$parameters["Mat50%_Fem_GP_1", "Value"] # note that BET used age-based vector in SS3
 mat_k = mymod$parameters["Mat_slope_Fem_GP_1", "Value"] # note that BET used age-based vector in SS3
-wtatlen = mymod$biology$Wt_F # for SSB calculation
+wtatlen = mymod$biology$Wt_F
 matatlen = 1/(1 + exp(mat_k*(bin_mids - mat_l50))) # note that BET used age-based vector in SS3
 # SR parameters:
 R0 = exp(mymod$parameters["SR_LN(R0)", "Value"])
 h_par = if(stock_name == "YFT") mymod$parameters["SR_BH_flat_steep", "Value"] else mymod$parameters["SR_BH_steep", "Value"]
 SSB0 = mymod$derived_quants$Value[mymod$derived_quants$Label=="SSB_Virgin"]
+ann_catch_msy = mymod$derived_quants$Value[mymod$derived_quants$Label=="Dead_Catch_MSY"]
 # BH_alpha = (SSB0/R0)*(1-h_par)/(4*h_par) # annual
 # BH_beta = (5*h_par-1)/(4*h_par*R0)
 # Recruitment prop by season
@@ -118,18 +127,55 @@ fleet_proj = array(NA, dim = c(n_fleets, n_qtrs, n_days_qtr),
                    dimnames = list(fleet_names,
                                    paste0("Q", 1:n_qtrs), 
                                    paste0("D", 1:n_days_qtr)) )
+# Select starting annual catch:
+if(ann_catch_type == 'status-quo') ann_catch = ann_catch_sq
+if(ann_catch_type == 'msy') ann_catch = ann_catch_msy
+
 for(f in 1:n_fleets) {
   # Calculate catch per quarter:
-  catch_input = ann_catch_sq*catch_flt_prop[f]*catch_flt_seas_prop[,f] # TODO: replace base annual catch (status-quo or MSY or whatever)
+  quarter_catch = ann_catch*catch_flt_prop[f]*catch_flt_seas_prop[,f] 
   # Calculate catch per quarter per day
   tmp_mat = matrix(NA, ncol = n_days_qtr, nrow = n_qtrs)
   for(q in 1:n_qtrs) {
-    # TODO: only works for no closure, adapt it for closure scenarios
-    tmp_mat[q,] = rep(catch_input[q]*(1/n_days_qtr), times = n_days_qtr)
+    daily_catch = rep(quarter_catch[q]*(1/n_days_qtr), times = n_days_qtr)
+    
+    if(c_fleet == 'none') { # no closure
+      tmp_mat[q,] = daily_catch
+    } else { # some type of closure
+      
+      if(q == c_qtr) { # quarter closed
+        if(c_fleet == 'all' | c_fleet == fleet_cat[[stock_name]][f]) { # close all or any fleet
+          closed_days = c_days['start']:c_days['end']
+          open_days = (1:n_days_qtr)[-closed_days] # open days in quarter
+          n_open_days = length(open_days) 
+          closed_catch = sum(daily_catch[closed_days]) # aggregated
+          daily_catch[c_days['start']:c_days['end']] = 0 # zero catch for closed days
+        }
+        tmp_mat[q,] = daily_catch
+      } else {
+        tmp_mat[q,] = daily_catch
+      }
+      
+    } # some type closure cond
+  } # quarter loop
+  
+  # Redistribute closed catch:
+  if(c_fleet == 'all' | c_fleet == fleet_cat[[stock_name]][f]) {
+    redist_catch = closed_catch * c_dist_prop # proportion of catch that will be redistributed
+    if(c_dist_type == 'quarter') tmp_mat[c_qtr, open_days] = tmp_mat[c_qtr, open_days] + redist_catch/n_open_days
+    if(c_dist_type == 'year') {
+      redist_daily_catch = redist_catch/(n_open_days + (n_qtrs - 1)*n_days_qtr)
+      for(q in 1:n_qtrs) {
+        if(q == c_qtr) tmp_mat[q, open_days] = tmp_mat[q, open_days] + redist_daily_catch
+        else tmp_mat[q, ] = tmp_mat[q, ] + redist_daily_catch
+      }
+    }
   }
+  
   # Save it:
   fleet_proj[f,,] = tmp_mat
-}
+  
+} # fleet loop
 
 # -------------------------------------------------------------------------
 # Derive numbers at age to start projection
@@ -357,7 +403,7 @@ for(y in 1:n_yrs) {
           for (iter in 1:60) { # find F iteratively
             f_mid <- (f_lo + f_hi) / 2
             F_d   <- f_mid * sel_f   # daily F-at-age (scaled to year)
-            Z_d   <- F_d + M_track*(1/n_days_yr) # daily M and F
+            Z_d   <- F_d + M_track*dt # daily M and F
             C_est <- sum((F_d / Z_d) * N_curr * (1 - exp(-Z_d)) * wt_f) 
             if (C_est < target_catch) f_lo <- f_mid else f_hi <- f_mid
           }
@@ -369,7 +415,7 @@ for(y in 1:n_yrs) {
       } # fleet loop
       
       # Calculate n-at-age for next step:
-      next_n = N_track[y,q,d,]*exp(-( track_faa + M_track*(1/n_days_yr) ))
+      next_n = N_track[y,q,d,]*exp(-( track_faa + M_track*dt ))
       if(d == n_days_qtr){  # if last day of quarter
         plus_n = next_n[n_sages] + next_n[n_sages-1] # calculate plus group
         next_n = next_n[-c(n_sages-1, n_sages)] # remove last two ages
