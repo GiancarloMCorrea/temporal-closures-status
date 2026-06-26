@@ -8,6 +8,10 @@ dir.create("inputs", showWarnings = FALSE)
 stock_vec = c("BET", "SKJ", "YFT")
 ann_catch_vec = c("status-quo")
 
+# TODO: incorporate two more types of scenarios:
+# 1) reducing N_init by 50%
+# 2) compare reducing catch (but no closure) proportional to a closure
+
 # -------------------------------------------------------------------------
 # First, define no closure scenarios:
 closed_flt_vec = "none"

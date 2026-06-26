@@ -134,6 +134,7 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
       
       # -------------------------------------------------------------------------
       # Start N and F dynamics:
+      # TODO: include method to avoid possible errors when N <= 0
       
       # Create array to track daily F:
       F_track = array(NA, dim = c(n_fleets, n_yrs, n_qtrs, n_days_qtr),
