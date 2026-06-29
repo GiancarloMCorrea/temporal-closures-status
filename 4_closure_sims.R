@@ -60,9 +60,9 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
       # Construct projected catch (tons) matrix: per fleet, quarter, day
       # No need to do it year-specific since catch patterns will be the same over years
       fleet_proj = array(NA, dim = c(n_fleets, n_qtrs, n_days_qtr),
-                         dimnames = list(fleet_names,
-                                         paste0("Q", 1:n_qtrs), 
-                                         paste0("D", 1:n_days_qtr)) )
+                         dimnames = list(1:n_fleets,
+                                         1:n_qtrs, 
+                                         1:n_days_qtr) )
       # Select starting annual catch:
       if(ann_catch_type == 'status-quo') ann_catch = ann_catch_sq
       if(ann_catch_type == 'msy') ann_catch = ann_catch_msy
@@ -117,10 +117,10 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
     
       # Construct array to track N:
       N_track = array(NA, dim = c(n_yrs, n_qtrs, n_days_qtr, n_sages),
-                      dimnames = list(paste0("Y", 1:n_yrs), 
-                                      paste0("Q", 1:n_qtrs), 
-                                      paste0("D", 1:n_days_qtr),  
-                                      paste0("A", all_new_ages)) )
+                      dimnames = list(1:n_yrs, 
+                                      1:n_qtrs, 
+                                      1:n_days_qtr,  
+                                      all_new_ages) )
       
       # Initizalize N_track array (first day, quarter, year:
       for(k in 1:n_ages) { 
@@ -138,17 +138,17 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
       
       # Create array to track daily F:
       F_track = array(NA, dim = c(n_fleets, n_yrs, n_qtrs, n_days_qtr),
-                      dimnames = list(fleet_names,
-                                      paste0("Y", 1:n_yrs), 
-                                      paste0("Q", 1:n_qtrs), 
-                                      paste0("D", 1:n_days_qtr)) )
+                      dimnames = list(1:n_fleets,
+                                      1:n_yrs, 
+                                      1:n_qtrs, 
+                                      1:n_days_qtr) )
       
       # Create array to track predicted Catch:
       predC_track = array(0, dim = c(n_fleets, n_yrs, n_qtrs, n_days_qtr),
-                          dimnames = list(fleet_names,
-                                          paste0("Y", 1:n_yrs), 
-                                          paste0("Q", 1:n_qtrs), 
-                                          paste0("D", 1:n_days_qtr)) )
+                          dimnames = list(1:n_fleets,
+                                          1:n_yrs, 
+                                          1:n_qtrs, 
+                                          1:n_days_qtr) )
       # Daily M:
       M_d <- M_track * dt
       
@@ -228,9 +228,9 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
     
     # Create array :
     SSB_track = array(NA, dim = c(n_yrs, n_qtrs, n_days_qtr),
-                      dimnames = list(paste0("Y", 1:n_yrs), 
-                                      paste0("Q", 1:n_qtrs),
-                                      paste0("D", 1:n_days_qtr)) )
+                      dimnames = list(1:n_yrs, 
+                                      1:n_qtrs,
+                                      1:n_days_qtr) )
     
     for(y in 1:n_yrs) {
       for(q in 1:n_qtrs) {
@@ -244,8 +244,8 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
     
     # Create array :
     R_track = array(NA, dim = c(n_yrs, n_qtrs),
-                    dimnames = list(paste0("Y", 1:n_yrs), 
-                                    paste0("Q", 1:n_qtrs)) )
+                    dimnames = list(1:n_yrs, 
+                                    1:n_qtrs) )
     
     for(y in 1:n_yrs) {
       for(q in 1:n_qtrs) {
@@ -258,32 +258,53 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
     # TODO: try saving objects as arrays to save some storage
     
     # SSB format:
-    SSB_df = as.data.frame(as.table(SSB_track), stringsAsFactors = FALSE)
+    SSB_df = as.data.frame(as.table(SSB_track), stringsAsFactors = FALSE) %>% 
+      mutate(across(where(is.character), as.integer),
+             Freq = round(Freq, digits = 1)) # to save some storage space
     colnames(SSB_df) = c("Year", "Quarter", "Day", "Value")
-    save_SSB[[m]] = SSB_df %>% mutate(scen = i_scen, model = my_input$mod_name) 
+    save_SSB[[m]] = SSB_df %>% mutate(scen = i_scen, model = my_input$mod_name)
     
     # R format:
-    R_df = as.data.frame(as.table(R_track), stringsAsFactors = FALSE)
+    R_df = as.data.frame(as.table(R_track), stringsAsFactors = FALSE) %>% 
+      mutate(across(where(is.character), as.integer),
+             Freq = round(Freq, digits = 1)) # to save some storage space
     colnames(R_df) = c("Year", "Quarter", "Value")
     save_R[[m]] = R_df %>% mutate(scen = i_scen, model = my_input$mod_name) 
     
     # F format:
-    F_df = as.data.frame(as.table(results_m$F_track), stringsAsFactors = FALSE)
+    F_df = as.data.frame(as.table(results_m$F_track), stringsAsFactors = FALSE) %>% 
+      mutate(across(where(is.character), as.integer)) 
     colnames(F_df) = c("Fleet", "Year", "Quarter", "Day", "Value")
-    # Aggregate to save storage space:
-    F_df = F_df %>% group_by(Year, Quarter, Day) %>% summarise(Value = sum(Value), .groups = "drop")
+    # Add fleet grouping:
+    F_df$Fleet_Gr = fleet_cat[[stock_name]][ F_df$Fleet ]
+    # Aggregate:
+    F_df = F_df %>% group_by(Fleet_Gr, Year, Quarter, Day) %>% summarise(Value = sum(Value), .groups = "drop")
     save_F[[m]] = F_df %>% mutate(scen = i_scen, model = my_input$mod_name) 
     
     # input Catch format:
-    inputC_df = as.data.frame(as.table(results_m$fleet_proj), stringsAsFactors = FALSE)
+    inputC_df = as.data.frame(as.table(results_m$fleet_proj), stringsAsFactors = FALSE) %>% 
+      mutate(across(where(is.character), as.integer)) 
     colnames(inputC_df) = c("Fleet", "Quarter", "Day", "Value")
+    # Add fleet grouping:
+    inputC_df$Fleet_Gr = fleet_cat[[stock_name]][ inputC_df$Fleet ]
+    # Aggregate:
+    inputC_df = inputC_df %>% group_by(Fleet_Gr, Quarter, Day) %>% summarise(Value = sum(Value), .groups = "drop")
+    # to save some storage:
+    inputC_df = inputC_df %>% mutate(Value = round(Value, digits = 2)) 
     save_inputC[[m]] = inputC_df %>% mutate(scen = i_scen, model = my_input$mod_name)
     
     # pred Catch format:
-    predC_df = as.data.frame(as.table(results_m$predC_track), stringsAsFactors = FALSE)
+    predC_df = as.data.frame(as.table(results_m$predC_track), stringsAsFactors = FALSE) %>% 
+      mutate(across(where(is.character), as.integer)) 
     colnames(predC_df) = c("Fleet", "Year", "Quarter", "Day", "Value")
-    save_predC[[m]] = predC_df %>% filter(Year == "Y1") %>% select(-Year) %>% # only first year 
-      mutate(scen = i_scen, model = my_input$mod_name) 
+    # Add fleet grouping:
+    predC_df$Fleet_Gr = fleet_cat[[stock_name]][ predC_df$Fleet ]
+    # Aggregate:
+    predC_df = predC_df %>% group_by(Fleet_Gr, Year, Quarter, Day) %>% summarise(Value = sum(Value), .groups = "drop")
+    # to save some storage:
+    predC_df = predC_df %>% mutate(Value = round(Value, digits = 2)) 
+    save_predC[[m]] = predC_df %>% filter(Year == 1) %>% select(-Year) %>% # only first year 
+      mutate(scen = i_scen, model = my_input$mod_name)
     
     # cat("Model_", m, "ready.", "\n")
     
@@ -297,11 +318,11 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
   save_predC = bind_rows(save_predC)
   
   # Save outputs
-  saveRDS(save_SSB, file = file.path("sims", "SSB", paste0("sim_", i_scen, ".RDS")))
-  saveRDS(save_R, file = file.path("sims", "R", paste0("sim_", i_scen, ".RDS")))
-  saveRDS(save_F, file = file.path("sims", "F", paste0("sim_", i_scen, ".RDS")))
-  saveRDS(save_inputC, file = file.path("sims", "inputC", paste0("sim_", i_scen, ".RDS")))
-  saveRDS(save_predC, file = file.path("sims", "predC", paste0("sim_", i_scen, ".RDS")))
+  saveRDS(save_SSB, file = file.path("sims", "SSB", paste0("sim_", i_scen, ".RDS")), compress = "xz")
+  saveRDS(save_R, file = file.path("sims", "R", paste0("sim_", i_scen, ".RDS")), compress = "xz")
+  saveRDS(save_F, file = file.path("sims", "F", paste0("sim_", i_scen, ".RDS")), compress = "xz")
+  saveRDS(save_inputC, file = file.path("sims", "inputC", paste0("sim_", i_scen, ".RDS")), compress = "xz")
+  saveRDS(save_predC, file = file.path("sims", "predC", paste0("sim_", i_scen, ".RDS")), compress = "xz")
 
 } )# parallel loop over sims
 

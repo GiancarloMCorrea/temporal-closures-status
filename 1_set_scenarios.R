@@ -20,7 +20,7 @@ scen_df1 = expand.grid(stock = stock_vec, ann_catch = ann_catch_vec, closed_flt 
 
 # -------------------------------------------------------------------------
 # Second, define closure scenarios:
-closed_flt_vec = c("all", "PS", "BB", "LL") # fleet closed
+closed_flt_vec = c("all", "PS", "LL") # fleet closed
 closed_qtr_vec = 1:4 # quarter closed
 closed_str_day_vec = 1 # start day closure
 closed_end_day_vec = seq(from = 20, to = 60, by = 20) # end day closure
@@ -38,6 +38,6 @@ scen_df2 = expand.grid(stock = stock_vec, ann_catch = ann_catch_vec, closed_flt 
 # Merge 
 scen_df = bind_rows(scen_df1, scen_df2)
 # Add scenario number:
-scen_df = scen_df %>% mutate(n_sim = 1:n())
+scen_df = scen_df %>% mutate(n_scen = 1:n())
 # Save
 saveRDS(scen_df, file = file.path("inputs", "scen_df.rds"))
