@@ -7,24 +7,24 @@ dir.create("outputs", showWarnings = FALSE)
 # Merge SSB:
 all_sims = list.files(file.path("sims", "SSB"), full.names = TRUE)
 merged_df = all_sims %>% map(readRDS) %>% list_rbind()
-saveRDS(merged_df, file = file.path("outputs", "SSB_merged.RDS"))
+saveRDS(merged_df, file = file.path("outputs", "SSB_merged.RDS"), compress = "xz")
 
 # Merge R:
 all_sims = list.files(file.path("sims", "R"), full.names = TRUE)
 merged_df = all_sims %>% map(readRDS) %>% list_rbind()
-saveRDS(merged_df, file = file.path("outputs", "R_merged.RDS"))
+saveRDS(merged_df, file = file.path("outputs", "R_merged.RDS"), compress = "xz")
 
 # Merge F:
 all_sims = list.files(file.path("sims", "F"), full.names = TRUE)
 merged_df = all_sims %>% map(readRDS) %>% list_rbind()
-saveRDS(merged_df, file = file.path("outputs", "F_merged.RDS"))
+saveRDS(merged_df, file = file.path("outputs", "F_merged.RDS"), compress = "xz")
 
 # Merge inputC:
 all_sims = list.files(file.path("sims", "inputC"), full.names = TRUE)
 merged_df = all_sims %>% map(readRDS) %>% list_rbind()
-saveRDS(merged_df, file = file.path("outputs", "inputC_merged.RDS"))
+saveRDS(merged_df, file = file.path("outputs", "inputC_merged.RDS"), compress = "xz")
 
 # Merge predC:
 all_sims = list.files(file.path("sims", "predC"), full.names = TRUE)
 merged_df = all_sims %>% map(readRDS) %>% list_rbind()
-saveRDS(merged_df, file = file.path("outputs", "predC_merged.RDS"))
+saveRDS(merged_df, file = file.path("outputs", "predC_merged.RDS"), compress = "xz")
