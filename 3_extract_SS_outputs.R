@@ -8,11 +8,7 @@ require(tidyr)
 source("aux_functions.R")
 source("2_set_params.R") # Read simulation parameters
 
-# Select stock:
-stock_vec = c("BET", "SKJ", "YFT")
-# Dir path for model grid:
-vec_mod = c('BET' = '2025/grid', 'SKJ' = 'ESKJ_SS3_project_detailed', 'YFT' = 'update/grid')
-
+mod_info = list()
 for(s in seq_along(stock_vec)) {
   
   # Select stock name:
@@ -22,6 +18,11 @@ for(s in seq_along(stock_vec)) {
   mod_path = file.path("C:/Use/OneDrive - AZTI/General - MSE_TROPIC_ICCAT/SS3_outputs/Grids3Species", stock_name, 
                        vec_mod[stock_name])
   all_mods = list.dirs(path = mod_path, full.names = TRUE, recursive = FALSE)
+  
+  # Save model names and index:
+  mod_info[[s]] = data.frame(mod_i = 1:length(all_mods),
+                              mod_name = basename(all_mods),
+                              stock = stock_name)
   
   # Create list to save needed info:
   save_ss_input = list()
@@ -86,7 +87,7 @@ for(s in seq_along(stock_vec)) {
     save_ss_input[[m]]$catch_flt_prop = tmp_dat/sum(tmp_dat)
     
     # Get catch per season per fleet portion:
-    catch_flt_seas_prop = mymod$catch %>% filter(Yr %in% (mymod$endyr-last_yrs+1):(mymod$endyr)) %>%
+    catch_flt_seas_prop = mymod$catch %>% filter(Yr %in% seas_prop_yrs) %>%
       group_by(Fleet, Seas) %>% summarise(Obs = mean(Obs), .groups = "drop") %>% 
       pivot_wider(values_from = "Obs", names_from = "Fleet") %>% 
       arrange(Seas) %>% select(as.character(1:save_ss_input[[m]]$n_fleets)) %>% as.matrix
@@ -288,3 +289,6 @@ for(s in seq_along(stock_vec)) {
   save(save_ss_input, file = file.path("inputs", paste0("SS_input_", stock_name, ".RData")))
   
 }
+
+# Save model name info:
+write.csv(bind_rows(mod_info), file = file.path("inputs", "model_info.csv"), row.names = FALSE)

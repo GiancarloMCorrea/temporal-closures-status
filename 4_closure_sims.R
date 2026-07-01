@@ -12,6 +12,8 @@ dir.create(file.path("sims", "F"), showWarnings = FALSE)
 dir.create(file.path("sims", "inputC"), showWarnings = FALSE)
 dir.create(file.path("sims", "predC"), showWarnings = FALSE)
 
+# Read model config info:
+mod_info = read.csv(file.path("inputs", "model_info.csv"))
 # Read scenarios df:
 scen_df = readRDS(file.path("inputs", "scen_df.rds"))
 # Number of cores:
@@ -43,13 +45,20 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
   load(file.path("inputs", paste0("SS_input_", stock_name, ".RData")))
   n_mods = length(save_ss_input)
   
+  # Find what configs to run:
+  if(!is.null(mod_config)) {
+    these_mods = mod_info %>% filter(stock == stock_name, mod_name == mod_config[stock_name]) %>% pull(mod_i)
+  } else {
+    these_mods = 1:n_mods
+  }
+  
   # Create objects to save results:
   save_SSB = list()
   save_R = list()
   save_F = list()
   save_inputC = list()
   save_predC = list()
-  for(m in 1:n_mods) {
+  for(m in these_mods) {
     
     # Extract objects from list:
     my_input = save_ss_input[[m]]
@@ -75,12 +84,12 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
         for(q in 1:n_qtrs) {
           daily_catch = rep(quarter_catch[q]*(1/n_days_qtr), times = n_days_qtr)
           
-          if(c_fleet == 'none') { # no closure
+          if(c_fleet == 'None') { # no closure
             tmp_mat[q,] = daily_catch
           } else { # some type of closure
             
             if(q == c_qtr) { # quarter closed
-              if(c_fleet == 'all' | c_fleet == fleet_cat[[stock_name]][f]) { # close all or any fleet
+              if(c_fleet == 'All' | c_fleet == fleet_cat[[stock_name]][f]) { # close all or any fleet
                 closed_days = c_days['start']:c_days['end']
                 open_days = (1:n_days_qtr)[-closed_days] # open days in quarter
                 n_open_days = length(open_days) 
@@ -96,15 +105,16 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
         } # quarter loop
         
         # Redistribute closed catch:
-        if(c_fleet == 'all' | c_fleet == fleet_cat[[stock_name]][f]) {
+        if( (c_fleet == 'All' | c_fleet == fleet_cat[[stock_name]][f]) & c_dist_prop > 0)  {
+          # only do it when dist_prop is greater than 0
           redist_catch = closed_catch * c_dist_prop # proportion of catch that will be redistributed
           if(c_dist_type == 'quarter') tmp_mat[c_qtr, open_days] = tmp_mat[c_qtr, open_days] + redist_catch/n_open_days
           if(c_dist_type == 'year') {
-            redist_daily_catch = redist_catch/(n_open_days + (n_qtrs - 1)*n_days_qtr)
-            for(q in 1:n_qtrs) {
-              if(q == c_qtr) tmp_mat[q, open_days] = tmp_mat[q, open_days] + redist_daily_catch
-              else tmp_mat[q, ] = tmp_mat[q, ] + redist_daily_catch
-            }
+              redist_daily_catch = redist_catch/(n_open_days + (n_qtrs - 1)*n_days_qtr)
+              for(q in 1:n_qtrs) {
+                if(q == c_qtr) tmp_mat[q, open_days] = tmp_mat[q, open_days] + redist_daily_catch
+                else tmp_mat[q, ] = tmp_mat[q, ] + redist_daily_catch
+              }
           }
         }
         

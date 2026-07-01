@@ -1,23 +1,40 @@
 
 # Define simulation parameters:
 
-last_yrs = 3 # last N years for status quo and ref point estimation
+last_yrs = 3 # last N years to get annual catch and catch-per-fleet prop in projection
+seas_prop_yrs = 2018:2019 # years to calculate seasonal prop of annual catch, make sure all stocks have these years
 n_yrs = 10 # number of projection years
 n_days_yr = 364 # number of days in a year for the simulation
 n_qtrs = 4 # number of quarters (or whatever) in a year
 n_days_qtr = n_days_yr/n_qtrs # should be integer
 dt = 1/n_days_yr # time step as frac year in proj period
 
+# All stocks:
+stock_vec = c("BET", "SKJ", "YFT")
+# Dir path for model grid:
+vec_mod = c('BET' = '2025/grid', 'SKJ' = 'ESKJ_SS3_project_detailed', 'YFT' = 'update/grid')
+
 # fleet categories (check data.ss file in each model)
-fleet_cat = list("BET" = c(rep("PS", times = 4),
+fleet_cat = list("BET" = c(rep("PS", times = 2),
+                           "PSFS", "PSLS",
                            rep("BB", times = 5),
                            rep("LL", times = 6),
-                           "OTH", "PS",
+                           "OTH", 
+                           "OTH", # This is PS_West
                            rep("LL", times = 3),
                            rep("OTH", times = 2)),
-                 "YFT" = c(rep("PS", times = 4),
+                 "YFT" = c(rep("PS", times = 2),
+                           "PSFS", "PSLS",
                            rep("BB", times = 5),
                            rep("LL", times = 6),
-                           rep("OTH", times = 2), "PS", "OTH"),
-                 "SKJ" = c(rep("PS", times = 4),
+                           rep("OTH", times = 2), 
+                           "OTH", # This is PS_West
+                           "OTH"),
+                 "SKJ" = c(rep("PS", times = 2),
+                           "PSFS", "PSLS",
                            rep("BB", times = 5), "LL"))
+
+# Select model config to run per stock (set it to NULL if all configs will be run):
+mod_config = c("BET" = "M0.32_h0.8_PS",
+               "YFT" = "22_ref_case_midM_h08",
+               "SKJ" = "noBuoy_50thGrowth_h0.8")
