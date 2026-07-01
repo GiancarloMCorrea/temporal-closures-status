@@ -17,7 +17,7 @@ mod_info = read.csv(file.path("inputs", "model_info.csv"))
 # Read scenarios df:
 scen_df = readRDS(file.path("inputs", "scen_df.rds"))
 # Number of cores:
-n_cores = 12
+n_cores = 10
 
 # -------------------------------------------------------------------------
 # Start running simulation in parallel:
@@ -285,10 +285,8 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
     F_df = as.data.frame(as.table(results_m$F_track), stringsAsFactors = FALSE) %>% 
       mutate(across(where(is.character), as.integer)) 
     colnames(F_df) = c("Fleet", "Year", "Quarter", "Day", "Value")
-    # Add fleet grouping:
-    F_df$Fleet_Gr = fleet_cat[[stock_name]][ F_df$Fleet ]
     # Aggregate:
-    F_df = F_df %>% group_by(Fleet_Gr, Year, Quarter, Day) %>% summarise(Value = sum(Value), .groups = "drop")
+    F_df = F_df %>% group_by(Year, Quarter, Day) %>% summarise(Value = sum(Value), .groups = "drop")
     save_F[[m]] = F_df %>% mutate(scen = i_scen, model = my_input$mod_name) 
     
     # input Catch format:
