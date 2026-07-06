@@ -78,6 +78,8 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
       # Select starting annual catch:
       if(ann_catch_type == 'status-quo') ann_catch = ann_catch_sq
       if(ann_catch_type == 'msy') ann_catch = MSY
+      if(ann_catch_type == 'tac') ann_catch = tac_vec[stock_name]
+      if(ann_catch_type == 'tac-over') ann_catch = tac_vec[stock_name]*1.25 # increase in TAC
       
       for(f in 1:n_fleets) {
         # Calculate catch per quarter:
@@ -142,7 +144,7 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
       # Calculate SSB at start of quarter:
       SSB_start = sum(N_track[1,1,1,] * wt_at_age[1, ] * mat_at_age[1, ], na.rm = TRUE) # note that first age == NA
       # Calculate recruitment (rec quarter factor applied) and fill first day and first age in N_track:
-      N_track[1,1,1,1] = rec_qtr[1] * BH_fun(R0, SSB0, h_par, SSB_start) 
+      N_track[1,1,1,1] = rec_qtr[1] * rec_factor * BH_fun(R0, SSB0, h_par, SSB_start) # calculate quarter recruitment
       
       
       # -------------------------------------------------------------------------
@@ -204,7 +206,7 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
               next_n = c(NA, next_n) # add NA to match dimensions
               SSB_d = sum(next_n * wt_at_age[d, ] * mat_at_age[d, ], na.rm = TRUE) # note that first age == NA
               if(q == n_qtrs) { # use Q1 fraction 
-                rec_d = rec_qtr[1] * BH_fun(R0, SSB0, h_par, SSB_d)  # calculate recruitment
+                rec_d = rec_qtr[1] * rec_factor * BH_fun(R0, SSB0, h_par, SSB_d)  # calculate quarter recruitment
                 next_n[1] = rec_d # add recruitment
                 if(y == n_yrs) {
                   break # stop loop
@@ -212,7 +214,7 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
                   N_track[y+1,1,1,] = next_n # put it in first day first quarter
                 }
               } else { # use fraction next quarter
-                rec_d = rec_qtr[q+1] * BH_fun(R0, SSB0, h_par, SSB_d)  # calculate recruitment
+                rec_d = rec_qtr[q+1] * rec_factor * BH_fun(R0, SSB0, h_par, SSB_d)  # calculate quarter recruitment
                 next_n[1] = rec_d # add recruitment
                 N_track[y,q+1,1,] = next_n # put it in first day
               }
@@ -289,7 +291,8 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
       mutate(across(where(is.character), as.integer)) 
     colnames(F_df) = c("Fleet", "Year", "Quarter", "Day", "Value")
     # Aggregate:
-    F_df = F_df %>% group_by(Year, Quarter, Day) %>% summarise(Value = sum(Value), .groups = "drop")
+    F_df = F_df %>% group_by(Year, Quarter, Day) %>% summarise(Value = round(sum(Value), digits = 5), 
+                                                               .groups = "drop")
     save_F[[m]] = F_df %>% mutate(scen = i_scen, model = my_input$mod_name) 
     
     # input Catch format:

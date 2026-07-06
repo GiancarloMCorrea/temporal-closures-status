@@ -70,7 +70,14 @@ for(s in seq_along(stock_vec)) {
     save_ss_input[[m]]$SSB_MSY = mymod$derived_quants$Value[mymod$derived_quants$Label=="SSB_MSY"]
     # Recruitment prop by season
     save_ss_input[[m]]$rec_qtr = mymod$recruitment_dist$recruit_dist$recr_dist_F
-
+    # Recruitment rescaling factor:
+    if(rescale_rec[stock_name]) {
+      dev_rec = mymod$recruit %>% filter(era == "Main") %>% arrange(Yr) %>% pull(dev)
+      save_ss_input[[m]]$rec_factor = mean(exp(tail(dev_rec, n = Nyrs_rec)))
+    } else {
+      save_ss_input[[m]]$rec_factor = 1 # for YFT and BET
+    }
+    
     # Extract selectivity-at-length (n_fleets x n_length_bins):
     # All tropicals used this, check!
     save_ss_input[[m]]$selmat = mymod$sizeselex %>% filter(Yr == mymod$endyr, Factor == "Lsel") %>%

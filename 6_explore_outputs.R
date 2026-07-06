@@ -230,7 +230,7 @@ p1 = ggplot(data = plot_df4, aes(x = x_var, y = y_var, fill = perc_diff)) +
         axis.text.x = element_text(angle = 90, hjust = 1, size = 9),
         axis.text.y = element_text(size = 9)) +
   facet_grid2(closed_qtr ~ stock) 
-ggsave(filename = file.path("figures", "SSB_perc_endyr.png"), plot = p1, 
+ggsave(filename = file.path("figures", "SSB_endyr_perc.png"), plot = p1, 
        width = 170, height = 170, units = "mm", dpi = 300)
 
 
@@ -327,5 +327,5 @@ p1 = ggplot(data = plot_df4, aes(x = x_var, y = y_var, fill = perc_diff)) +
         axis.text.x = element_text(angle = 90, hjust = 1, size = 9),
         axis.text.y = element_text(size = 9)) +
   facet_grid2(closed_qtr ~ stock) 
-ggsave(filename = file.path("figures", "R_perc_mean.png"), plot = p1, 
+ggsave(filename = file.path("figures", "R_mean_perc.png"), plot = p1, 
        width = 170, height = 170, units = "mm", dpi = 300)

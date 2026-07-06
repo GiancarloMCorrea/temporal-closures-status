@@ -6,7 +6,7 @@ dir.create("inputs", showWarnings = FALSE)
 
 # Define stock and annual catch vectors:
 stock_vec = c("BET", "SKJ", "YFT")
-ann_catch_vec = c("msy")
+ann_catch_vec = c("tac") # 'status-quo', 'msy', 'tac', 'tac-over'
 
 # TODO: incorporate two more types of scenarios:
 # 1) reducing N_init by 50%

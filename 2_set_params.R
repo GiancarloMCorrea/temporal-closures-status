@@ -13,26 +13,34 @@ dt = 1/n_days_yr # time step as frac year in proj period
 stock_vec = c("BET", "SKJ", "YFT")
 # Dir path for model grid:
 vec_mod = c('BET' = '2025/grid', 'SKJ' = 'ESKJ_SS3_project_detailed', 'YFT' = 'update/grid')
+# TAC vector for projections:
+tac_vec = c('BET' = 73000, # this is TAC
+            'SKJ' = 220000, # this is recommendation
+            'YFT' = 125000) # this is recommendation
+# Recruitment rescaling?
+rescale_rec = c('BET' = FALSE, 'SKJ' = TRUE, 'YFT' = FALSE)
+# Last N years for recruitment rescaling (main era):
+Nyrs_rec = 10
 
 # fleet categories (check data.ss file in each model)
 fleet_cat = list("BET" = c(rep("PS", times = 2),
-                           "PSFS", "PSLS",
-                           rep("BB", times = 5),
+                           "PSFS", "PSLS", "PSLS",
+                           rep("BB", times = 4),
                            rep("LL", times = 6),
                            "OTH", 
                            "OTH", # This is PS_West
                            rep("LL", times = 3),
                            rep("OTH", times = 2)),
                  "YFT" = c(rep("PS", times = 2),
-                           "PSFS", "PSLS",
-                           rep("BB", times = 5),
+                           "PSFS", "PSLS", "PSLS",
+                           rep("BB", times = 4),
                            rep("LL", times = 6),
                            rep("OTH", times = 2), 
                            "OTH", # This is PS_West
                            "OTH"),
                  "SKJ" = c(rep("PS", times = 2),
-                           "PSFS", "PSLS",
-                           rep("BB", times = 5), "LL"))
+                           "PSFS", "PSLS", "PSLS",
+                           rep("BB", times = 4), "LL"))
 
 # Select model config to run per stock (NULL if all configs will be run):
 mod_config = c("BET" = "M0.32_h0.8_PS",
