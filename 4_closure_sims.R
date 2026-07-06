@@ -63,6 +63,9 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
     # Extract objects from list:
     my_input = save_ss_input[[m]]
     
+    # For testing:
+    # list2env(my_input, envir = .GlobalEnv)
+    
     # Do processing
     with(my_input, {
     
@@ -74,7 +77,7 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
                                          1:n_days_qtr) )
       # Select starting annual catch:
       if(ann_catch_type == 'status-quo') ann_catch = ann_catch_sq
-      if(ann_catch_type == 'msy') ann_catch = ann_catch_msy
+      if(ann_catch_type == 'msy') ann_catch = MSY
       
       for(f in 1:n_fleets) {
         # Calculate catch per quarter:
@@ -311,8 +314,7 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
     predC_df = predC_df %>% group_by(Fleet_Gr, Year, Quarter, Day) %>% summarise(Value = sum(Value), .groups = "drop")
     # to save some storage:
     predC_df = predC_df %>% mutate(Value = round(Value, digits = 2)) 
-    save_predC[[m]] = predC_df %>% filter(Year == 1) %>% select(-Year) %>% # only first year 
-      mutate(scen = i_scen, model = my_input$mod_name)
+    save_predC[[m]] = predC_df %>% mutate(scen = i_scen, model = my_input$mod_name)
     
     # cat("Model_", m, "ready.", "\n")
     

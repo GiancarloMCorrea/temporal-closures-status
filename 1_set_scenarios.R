@@ -6,7 +6,7 @@ dir.create("inputs", showWarnings = FALSE)
 
 # Define stock and annual catch vectors:
 stock_vec = c("BET", "SKJ", "YFT")
-ann_catch_vec = c("status-quo")
+ann_catch_vec = c("msy")
 
 # TODO: incorporate two more types of scenarios:
 # 1) reducing N_init by 50%
@@ -25,7 +25,7 @@ closed_qtr_vec = 1:4 # quarter closed
 closed_str_day_vec = 1 # start day closure
 closed_end_day_vec = c(25, 45, 65) # end day closure
 catch_dist_prop_vec = c(0, 0.5, 1) # proportion of 'closed' catch redistributed among open days
-catch_dist_type_vec = c("quarter", "year") # type of redistribution of 'closed' catch
+catch_dist_type_vec = c("year") # type of redistribution of 'closed' catch: quarter or year
 scen_df2 = expand.grid(stock = stock_vec, ann_catch = ann_catch_vec, closed_flt = closed_flt_vec,
                        closed_qtr = closed_qtr_vec, closed_str_day = closed_str_day_vec,
                        closed_end_day = closed_end_day_vec, catch_dist_prop = catch_dist_prop_vec,

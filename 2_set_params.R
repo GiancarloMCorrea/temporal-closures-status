@@ -34,7 +34,7 @@ fleet_cat = list("BET" = c(rep("PS", times = 2),
                            "PSFS", "PSLS",
                            rep("BB", times = 5), "LL"))
 
-# Select model config to run per stock (set it to NULL if all configs will be run):
+# Select model config to run per stock (NULL if all configs will be run):
 mod_config = c("BET" = "M0.32_h0.8_PS",
                "YFT" = "22_ref_case_midM_h08",
                "SKJ" = "noBuoy_50thGrowth_h0.8")
