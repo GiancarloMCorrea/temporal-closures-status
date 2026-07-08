@@ -17,8 +17,11 @@ vec_mod = c('BET' = '2025/grid', 'SKJ' = 'ESKJ_SS3_project_detailed', 'YFT' = 'u
 tac_vec = c('BET' = 73000, # this is TAC
             'SKJ' = 220000, # this is recommendation
             'YFT' = 125000) # this is recommendation
+
 # Recruitment rescaling?
-rescale_rec = c('BET' = FALSE, 'SKJ' = TRUE, 'YFT' = FALSE)
+# IMPORTANT: if using rescaling for SKJ, it will cause larger recruitment in the last model year,
+# and validation may not match. leave all FALSE for now.
+rescale_rec = c('BET' = FALSE, 'SKJ' = FALSE, 'YFT' = FALSE)
 # Last N years for recruitment rescaling (main era):
 Nyrs_rec = 10
 

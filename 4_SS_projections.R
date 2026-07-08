@@ -120,6 +120,9 @@ for(s in seq_along(stock_vec)) {
     df_bio[[m]] = mymod$timeseries %>% filter(Yr %in% fore_yrs) %>% select(Yr, Seas, SpawnBio, Recruit_0) %>%
       mutate(model = basename(all_mods[m]))
     
+    # Remove to save storage:
+    rm(mymod)
+    
     # Progress indicator:
     cat(stock_name, "Model", this_input$mod_name, "(", m, "out of", length(all_mods), ") done.", "\n")
 

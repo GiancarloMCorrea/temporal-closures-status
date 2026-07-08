@@ -2,7 +2,7 @@
 rm(list = ls())
 library(future.apply)
 source("2_set_params.R")
-source("aux_functions.R")
+source("code/aux_functions.R")
 
 # Create folders to save results:
 dir.create("sims", showWarnings = FALSE)
@@ -17,7 +17,7 @@ mod_info = read.csv(file.path("inputs", "model_info.csv"))
 # Read scenarios df:
 scen_df = readRDS(file.path("inputs", "scen_df.rds"))
 # Number of cores:
-n_cores = 10
+n_cores = 2
 
 # -------------------------------------------------------------------------
 # Start running simulation in parallel:

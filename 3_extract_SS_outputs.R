@@ -5,7 +5,7 @@ rm(list = ls())
 require(dplyr)
 require(r4ss)
 require(tidyr)
-source("aux_functions.R")
+source("code/aux_functions.R")
 source("2_set_params.R") # Read simulation parameters
 
 mod_info = list()

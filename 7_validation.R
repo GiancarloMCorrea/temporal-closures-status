@@ -13,11 +13,7 @@ scen_df = readRDS(file.path("inputs", "scen_df.rds"))
 
 # -------------------------------------------------------------------------
 # Read SS outputs:
-SSB_SS = rbind(
-  readRDS(file.path(dir_output, "SS_BET_bio_proj.rds")) %>% mutate(stock = "BET"),
-  readRDS(file.path(dir_output, "SS_SKJ_bio_proj.rds")) %>% mutate(stock = "SKJ"),
-  readRDS(file.path(dir_output, "SS_YFT_bio_proj.rds")) %>% mutate(stock = "YFT")
-)
+SSB_SS = readRDS(file.path(dir_output, "SS_bio_proj.rds")) 
 
 # Subset only model configs run:
 SSB_SS = SSB_SS %>% filter(model %in% mod_config)
@@ -47,7 +43,7 @@ ggplot(data = SSB_filt, aes(x = Time, y = Value)) +
 
 # Plot R:
 ggplot(data = R_filt, aes(x = Time, y = Value)) +
-  geom_line() +
+  geom_point() +
   geom_point(data = SSB_SS, aes(x = Time, y = Recruit_0), color = "red") +
   facet_wrap(~ stock, scales = "free_y")
 
