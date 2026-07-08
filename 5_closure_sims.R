@@ -142,7 +142,7 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
         N_track[1,1,1,(4*(k-1)+2):(4*(k-1)+5)] = rev(N_init[,k])
       }
       # Calculate SSB at start of quarter:
-      SSB_start = sum(N_track[1,1,1,] * wt_at_age[1, ] * mat_at_age[1, ], na.rm = TRUE) # note that first age == NA
+      SSB_start = sum(N_track[1,1,1,] * fec_at_age[1, ], na.rm = TRUE) # note that first age == NA
       # Calculate recruitment (rec quarter factor applied) and fill first day and first age in N_track:
       N_track[1,1,1,1] = rec_qtr[1] * rec_factor * BH_fun(R0, SSB0, h_par, SSB_start) # calculate quarter recruitment
       
@@ -204,7 +204,7 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
               next_n = next_n[-c(n_sages-1, n_sages)] # remove last two ages
               next_n = c(next_n, plus_n) # add plus group
               next_n = c(NA, next_n) # add NA to match dimensions
-              SSB_d = sum(next_n * wt_at_age[d, ] * mat_at_age[d, ], na.rm = TRUE) # note that first age == NA
+              SSB_d = sum(next_n * fec_at_age[d, ], na.rm = TRUE) # note that first age == NA
               if(q == n_qtrs) { # use Q1 fraction 
                 rec_d = rec_qtr[1] * rec_factor * BH_fun(R0, SSB0, h_par, SSB_d)  # calculate quarter recruitment
                 next_n[1] = rec_d # add recruitment
@@ -250,7 +250,7 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
     for(y in 1:n_yrs) {
       for(q in 1:n_qtrs) {
         for(d in 1:n_days_qtr) {
-          SSB_track[y,q,d] = sum(results_m$N_track[y,q,d,] * my_input$wt_at_age[d, ] * my_input$mat_at_age[d, ]) 
+          SSB_track[y,q,d] = sum(results_m$N_track[y,q,d,] * my_input$fec_at_age[d, ]) 
         }
       }
     }

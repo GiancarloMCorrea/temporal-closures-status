@@ -254,6 +254,16 @@ for(s in seq_along(stock_vec)) {
     }
     
     # -------------------------------------------------------------------------
+    # Get fecundity at age for SSB calculation:
+    fec_at_age = array(NA, dim = c(n_days_qtr, save_ss_input[[m]]$n_sages),
+                      dimnames = list(paste0("D", 1:n_days_qtr),
+                                      paste0("A", save_ss_input[[m]]$all_new_ages)))
+    
+    for(d in 1:n_days_qtr) {
+      fec_at_age[d,] = t(ALK[d,,]) %*% (save_ss_input[[m]]$wtatlen * save_ss_input[[m]]$matatlen)
+    }
+    
+    # -------------------------------------------------------------------------
     # Transform mat-at-length to mat-at-age (population):
     mat_at_age = array(NA, dim = c(n_days_qtr, save_ss_input[[m]]$n_sages),
                        dimnames = list(paste0("D", 1:n_days_qtr),
@@ -284,6 +294,7 @@ for(s in seq_along(stock_vec)) {
     save_ss_input[[m]]$ALK = ALK
     save_ss_input[[m]]$sel_at_age = sel_at_age
     save_ss_input[[m]]$wt_at_age = wt_at_age
+    save_ss_input[[m]]$fec_at_age = fec_at_age
     save_ss_input[[m]]$mat_at_age = mat_at_age
     save_ss_input[[m]]$wt_at_age_flt = wt_at_age_flt
     

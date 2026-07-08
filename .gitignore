@@ -52,3 +52,4 @@ rsconnect/
 # Ignore sims folder:
 sims/
 outputs/
+SS_proj/
