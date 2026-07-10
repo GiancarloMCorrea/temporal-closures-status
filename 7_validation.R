@@ -48,3 +48,32 @@ ggplot(data = R_filt, aes(x = Time, y = Value)) +
   facet_wrap(~ stock, scales = "free_y")
 
 
+# -------------------------------------------------------------------------
+# Make sure projected catch is the same:
+this_stock = "BET"
+
+# SS Forecast catch:
+ForeCatch_SS = readRDS(file.path(dir_output, "SS_catch_proj.rds")) %>% filter(stock == this_stock) %>%
+  mutate(Seas = as.integer(Seas), Fleet = as.integer(Fleet))
+# Add Year column from 1 to n_projection_years:
+ForeCatch_SS = ForeCatch_SS %>% mutate(minYr = min(Yr, na.rm = TRUE)) %>% ungroup() %>%
+  mutate(Year = Yr - minYr + 1)
+# Add fleet group:
+ForeCatch_SS$Fleet_Gr = fleet_cat[[this_stock]][ ForeCatch_SS$Fleet ]
+# Group by fleet group:
+ForeCatch_Gr = ForeCatch_SS %>% group_by(Year, Seas, Fleet_Gr) %>% summarise(Catch = sum(Catch), .groups = "drop")
+# Add Time column:
+ForeCatch_Gr = ForeCatch_Gr %>% mutate(Time = Year + (1 + (Seas - 1) * n_days_qtr)/n_days_yr)
+
+# Daily model forecast:
+predC = readRDS(file.path(dir_output, "predC_merged.rds")) %>% left_join(scen_df, by = "scen") %>%
+  filter(stock == this_stock)
+# Group by year and season:
+predC_Gr = predC %>% group_by(Year, Quarter, Fleet_Gr) %>% summarise(Catch = sum(Value), .groups = "drop")
+# Add Time column:
+predC_Gr = predC_Gr %>% mutate(Time = Year + (1 + (Quarter - 1) * n_days_qtr)/n_days_yr)
+
+ggplot(data = predC_Gr, aes(x = Time, y = Catch)) +
+  geom_line() +
+  geom_point(data = ForeCatch_Gr, aes(x = Time, y = Catch), color = "red") +
+  facet_wrap(~ Fleet_Gr, scales = "free_y")

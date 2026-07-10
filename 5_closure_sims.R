@@ -16,6 +16,7 @@ dir.create(file.path("sims", "predC"), showWarnings = FALSE)
 mod_info = read.csv(file.path("inputs", "model_info.csv"))
 # Read scenarios df:
 scen_df = readRDS(file.path("inputs", "scen_df.rds"))
+# scen_df = scen_df %>% slice(1:3)
 # Number of cores:
 n_cores = 2
 
@@ -164,6 +165,7 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
                                           1:n_yrs, 
                                           1:n_qtrs, 
                                           1:n_days_qtr) )
+      
       # Daily M:
       M_d <- M_track * dt
       
@@ -186,7 +188,7 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
                 for (iter in 1:60) { # find F iteratively
                   f_mid <- (f_lo + f_hi) / 2
                   F_d   <- f_mid * sel_f   # daily F-at-age (scaled to year)
-                  Z_d   <- F_d + M_d # daily M and F
+                  Z_d   <- F_d + M_d[q,] # daily M and F
                   C_est <- sum((F_d / Z_d) * N_curr * (1 - exp(-Z_d)) * wt_f) 
                   if (C_est < target_catch) f_lo <- f_mid else f_hi <- f_mid
                 }
@@ -198,13 +200,13 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
             } # fleet loop
             
             # Calculate n-at-age for next step:
-            next_n = N_track[y,q,d,]*exp(-( track_faa + M_track*dt ))
+            next_n = N_track[y,q,d,]*exp(-( track_faa + M_d[q,] ))
             if(d == n_days_qtr){  # if last day of quarter
               plus_n = next_n[n_sages] + next_n[n_sages-1] # calculate plus group
               next_n = next_n[-c(n_sages-1, n_sages)] # remove last two ages
               next_n = c(next_n, plus_n) # add plus group
               next_n = c(NA, next_n) # add NA to match dimensions
-              SSB_d = sum(next_n * fec_at_age[d, ], na.rm = TRUE) # note that first age == NA
+              SSB_d = sum(next_n * fec_at_age[1, ], na.rm = TRUE) # note that first age == NA
               if(q == n_qtrs) { # use Q1 fraction 
                 rec_d = rec_qtr[1] * rec_factor * BH_fun(R0, SSB0, h_par, SSB_d)  # calculate quarter recruitment
                 next_n[1] = rec_d # add recruitment

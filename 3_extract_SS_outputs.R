@@ -153,10 +153,11 @@ for(s in seq_along(stock_vec)) {
                                     paste0("A", save_ss_input[[m]]$all_new_ages)) )
     SD_track = L_track
     
-    # Construct vectors to track M (same for every day, quarter and year):
-    M_track = rep(NA, times = save_ss_input[[m]]$n_sages)
-    names(M_track) = paste0("A", save_ss_input[[m]]$all_new_ages)
-    
+    # Construct matrix to track M (same for every day within quarter):
+    M_track = array(NA, dim = c(n_qtrs, save_ss_input[[m]]$n_sages),
+                    dimnames = list(paste0("Q", 1:n_qtrs),  
+                                    paste0("A", save_ss_input[[m]]$all_new_ages)) )
+
     # -------------------------------------------------------------------------
     # L dynamics:
     
@@ -189,12 +190,19 @@ for(s in seq_along(stock_vec)) {
     
     # -------------------------------------------------------------------------
     # M dynamics:
-    # Note that this is time-invariant, change it if really needed in the future (as function of mean length following Lorenzen)
-    for(k in 1:save_ss_input[[m]]$n_ages) { 
-      M_track[(4*(k-1)+1):(4*(k-1)+4)] = rev(Mmat[,k]) 
+    # Note that this changes by quarter (not sure why)
+    for(k in 1:(length(save_ss_input[[m]]$all_new_ages) - 1)) {
+      this_age = save_ss_input[[m]]$all_new_ages[k]
+      age_M = mymod$endgrowth %>% filter(Real_Age == this_age) %>% arrange(Seas)
+      if(this_age == 0) { # M is constant for age == 0
+        M_track[,k] = age_M %>% slice(1) %>% pull(M)
+      } else {
+        if(this_age <= mydat$Nages) M_track[,k] = age_M %>% pull(M)
+        else M_track[,k] = age_M %>% slice(1) %>% pull(M) # same for older ages > plusgroup
+      }
     }
     # Last M value will be the same as previous value:
-    M_track[length(M_track)] = M_track[length(M_track) - 1] # TODO: improve M value for plus group
+    M_track[,ncol(M_track)] = M_track[,(ncol(M_track) - 1)] # TODO: improve M value for plus group
     
     # -------------------------------------------------------------------------
     # SD dynamics:
