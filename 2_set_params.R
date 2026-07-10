@@ -1,8 +1,8 @@
 
 # Define simulation parameters:
 
-last_yrs = 3 # last N years to get annual catch and catch-per-fleet prop in projection
-seas_prop_yrs = 2018:2019 # years to calculate seasonal prop of annual catch, make sure all stocks have these years
+last_yrs = 3 # last N years to get catch-per-fleet prop in projection
+seas_prop_yrs = 2019 # years to calculate seasonal prop of annual catch, make sure all stocks have these years
 n_yrs = 10 # number of projection years
 n_days_yr = 364 # number of days in a year for the simulation
 n_qtrs = 4 # number of quarters (or whatever) in a year
