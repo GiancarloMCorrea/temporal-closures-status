@@ -19,7 +19,7 @@ mod_info = read.csv(file.path("inputs", "model_info.csv"))
 scen_df = readRDS(file.path("inputs", "scen_df.rds"))
 # scen_df = scen_df %>% slice(1:3)
 # Number of cores:
-n_cores = 2
+n_cores = 10
 
 # -------------------------------------------------------------------------
 # Start running simulation in parallel:
