@@ -99,3 +99,340 @@ BH_fun = function(R_0, SSB_0, h_par, SSB_val) {
   return(annual_R)
 }
 
+
+#=============================================================================
+# calc_MSY.R
+#
+# Equilibrium MSY reference point calculation replicating the approach used
+# internally by Stock Synthesis (SS3), for a seasonal/multi-morph model:
+#   11 ages (0:10, age 10 = plus group), 22 fleets, 4 seasons, 4 morphs.
+#
+# ASSUMPTIONS (check these against your model before trusting results):
+#  1. Morphs correspond 1:1 to birth seasons, i.e. morph m is only "born"
+#     (recruited at age-0) during season m of each year. This is the
+#     standard SS3 seasonal platoon setup when N_morph == N_seas. If your
+#     morphs mean something else (e.g. sex, growth-pattern only), change
+#     'birth_season' and the recruitment-entry logic below.
+#  2. All fish age together at the start of season 1 each year (age
+#     increments once per year, not once per season), regardless of which
+#     season the fish were actually born in.
+#  3. Spawning (SSB) is measured at the start of season 1, i.e. immediately
+#     after the annual age increment and before any within-year mortality
+#     or recruitment is applied.
+#  4. Seasons are of equal duration (1/N_seas of a year).
+#  5. Natural mortality M in mymod$endgrowth is already expressed as an
+#     instantaneous rate PER SEASON (i.e. per 1/N_seas of a year) -- this
+#     is how SS3 stores M in endgrowth for seasonal models. If your M is
+#     annual, divide by N_seas before use, or adjust dt below.
+#
+# This script:
+#   (A) extends prepare_for_MSY.R with the extra inputs needed for the SRR
+#       and seasonal recruitment apportionment (best-effort extraction --
+#       please verify field names against your r4ss version/model);
+#   (B) defines build_SS_MSY_engine(), which builds the per-recruit
+#       projection machinery (SPR/YPR for a given F-multiplier, plus the
+#       stock-recruit relationship) for one set of model inputs;
+#   (C) defines calc_SS_MSY(), which uses that engine to search over the
+#       F-multiplier that maximizes equilibrium yield (MSY);
+#   (D) defines SS_yield_curve(), a helper to compute/plot the full
+#       equilibrium yield-vs-F curve using the same engine;
+#   (E) shows example usage at the bottom.
+#=============================================================================
+
+#-----------------------------------------------------------------------------
+# (A) EXTEND prepare_for_MSY.R -- additional inputs needed for MSY
+#-----------------------------------------------------------------------------
+# Run all of prepare_for_MSY.R first to get N_fleets, N_seas, N_morph,
+# N_ages, agePlus, wtatage_flt, fecatage, selatage_flt, Matage, F_rel.
+# Then add the following:
+
+# Stock-recruit parameters -----------------------------------------------
+# R0 = exp(mymod$parameters$Value[mymod$parameters$Label == "SR_LN(R0)"])
+# h  = mymod$parameters$Value[grepl("steep", mymod$parameters$Label,
+#                                    ignore.case = TRUE)][1]
+# SR_type = "BH"   # change to "Ricker" if your model uses a Ricker SRR
+#
+# Recruitment distribution among seasons/morphs --------------------------
+# In many seasonal SS3 models this is stored in mymod$recruitment_dist
+# (one row per season, with a column giving the fraction of recruits
+# assigned to that season). Inspect str(mymod$recruitment_dist) and adjust
+# the filter/column names below to match your model/r4ss version.
+#
+# rec_dist_dat = mymod$recruitment_dist
+# if (!is.null(rec_dist_dat)) {
+#   Rseas_prop = rec_dist_dat %>% filter(Yr == mymod$endyr) %>%
+#     arrange(Seas) %>% pull(Value)
+#   Rseas_prop = Rseas_prop / sum(Rseas_prop)
+# } else {
+#   Rseas_prop = rep(1 / N_seas, N_seas)   # PLACEHOLDER -- replace with the
+#   warning("mymod$recruitment_dist not found -- using equal recruitment ",
+#           "across seasons. Please supply the correct Rseas_prop vector.")
+# }
+#
+# Mapping of morphs to birth season (default: morph m born in season m;
+# change if your morph/season correspondence differs):
+# birth_season = 1:N_morph
+
+
+#-----------------------------------------------------------------------------
+# (B) BUILD THE PER-RECRUIT / EQUILIBRIUM PROJECTION ENGINE
+#-----------------------------------------------------------------------------
+# build_SS_MSY_engine returns a list of functions (get_per_recruit, Req_fn,
+# eq_yield) plus SPR0/SSB0, all closed over one fixed set of model inputs.
+# This is shared by calc_SS_MSY() (which searches for MSY) and
+# SS_yield_curve() (which just evaluates yield at a grid of F-multipliers),
+# so the population-dynamics code is written and tested only once.
+#
+# Arguments:
+#   N_fleets, N_seas, N_morph, N_ages, agePlus : integers as in
+#       prepare_for_MSY.R
+#   wtatage_flt   [N_fleets, N_seas, N_morph, N_ages] fishery weight-at-age
+#   selatage_flt  [N_fleets, N_seas, N_morph, N_ages] selectivity-at-age
+#   Matage        [N_seas, N_morph, N_ages]           M per season (rate)
+#   fecatage      [N_morph, N_ages]                   fecundity-at-age
+#   F_rel         [N_seas, N_fleets]                  relative F apportionment
+#                                                      (sums to 1 overall)
+#   Rseas_prop    [N_morph]  proportion of annual recruits entering per
+#                             morph/birth-season (sums to 1)
+#   birth_season  [N_morph]  season index in which each morph recruits
+#                             (default 1:N_morph)
+#   h, R0         steepness and virgin recruitment of the stock-recruit
+#                 relationship
+#   SR_type       "BH" (Beverton-Holt, default) or "Ricker"
+#
+# NOTE ON METHOD: SPR/YPR are computed exactly in closed form (a single
+# recruit cohort traced season-by-season from birth to the plus group,
+# with the plus group's infinite lifetime handled via a geometric-series
+# formula) rather than by iterating an age-structured population to
+# equilibrium. This is exact -- no burn-in/convergence approximation.
+#-----------------------------------------------------------------------------
+
+build_SS_MSY_engine = function(N_fleets, N_seas, N_morph, N_ages,
+                               wtatage_flt, selatage_flt, Matage, fecatage,
+                               F_rel, Rseas_prop, birth_season = 1:N_morph,
+                               h, R0, SR_type = "BH") {
+  
+  dt = 1 / N_seas   # length of one season, in years
+  
+  # ---- exact (closed-form) per-recruit calculation for a given F-multiplier
+  #
+  # For fixed F (no density dependence), a single recruit cohort's
+  # survivorship from birth to the plus group is a deterministic, finite
+  # chain of season-by-season survivals -- no iteration/convergence needed.
+  # The only part that is nominally infinite is the plus group (fish
+  # accumulate there indefinitely), but because the same seasonal Z pattern
+  # repeats every year once a fish reaches the plus group, that lifetime
+  # tail is a geometric series with a closed-form sum: numbers settle to
+  # N_enter / (1 - S_plus_annual), and the same factor scales the plus
+  # group's lifetime contribution to SPR and YPR.
+  get_per_recruit = function(Fmult) {
+    
+    # total mortality and survival for every age/season/morph, computed once
+    Z = array(0, dim = c(N_ages, N_seas, N_morph))
+    for (a in 1:N_ages) {
+      for (s in 1:N_seas) {
+        for (m in 1:N_morph) {
+          Z[a, s, m] = Matage[s, m, a] +
+            Fmult * sum(F_rel[s, ] * selatage_flt[, s, m, a])
+        }
+      }
+    }
+    Surv = exp(-Z * dt)
+    
+    # yield (in weight) generated in one season from a starting abundance n
+    # at age index a, season s, morph m
+    season_ypr = function(n, a, s, m) {
+      if (n <= 0 || Z[a, s, m] <= 0) return(0)
+      yield = 0
+      for (f in 1:N_fleets) {
+        Ff = Fmult * F_rel[s, f] * selatage_flt[f, s, m, a]
+        Catch_n = (Ff / Z[a, s, m]) * n * (1 - Surv[a, s, m])
+        yield = yield + Catch_n * wtatage_flt[f, s, m, a]
+      }
+      yield
+    }
+    
+    SPR = 0
+    YPR = 0
+    
+    for (m in 1:N_morph) {
+      bs = birth_season[m]
+      n = Rseas_prop[m]   # numbers entering at age 0, season bs
+      
+      # ---- partial birth year: age 0, from its birth season to year-end
+      for (s in bs:N_seas) {
+        YPR = YPR + season_ypr(n, a = 1, s = s, m = m)   # a index 1 = age 0
+        n = n * Surv[1, s, m]
+      }
+      
+      # ---- full years for ages 1 .. (agePlus - 1)
+      if (N_ages > 2) {
+        for (a_idx in 2:(N_ages - 1)) {
+          SPR = SPR + n * fecatage[m, a_idx]   # measured at start of year
+          for (s in 1:N_seas) {
+            YPR = YPR + season_ypr(n, a = a_idx, s = s, m = m)
+            n = n * Surv[a_idx, s, m]
+          }
+        }
+      }
+      
+      # ---- plus group (age index N_ages == agePlus): infinite tail,
+      #      collapsed via the geometric-series closed form
+      a_idx = N_ages
+      S_plus_annual = prod(Surv[a_idx, , m])   # one year's survival there
+      tail_factor = 1 / (1 - S_plus_annual)
+      
+      SPR = SPR + n * fecatage[m, a_idx] * tail_factor
+      
+      n_unit = 1
+      ypr_one_year_plus = 0
+      for (s in 1:N_seas) {
+        ypr_one_year_plus = ypr_one_year_plus + season_ypr(n_unit, a = a_idx, s = s, m = m)
+        n_unit = n_unit * Surv[a_idx, s, m]
+      }
+      YPR = YPR + n * ypr_one_year_plus * tail_factor
+    }
+    
+    list(SPR = SPR, YPR = YPR)
+  }
+  
+  # ---- unfished reference (Fmult = 0)
+  SPR0 = get_per_recruit(0)$SPR
+  SSB0 = R0 * SPR0
+  
+  # ---- equilibrium recruitment implied by a given SPR, via the SRR
+  Req_fn = function(SPR) {
+    if (SR_type == "BH") {
+      Req = (4 * h * R0 * SPR - (1 - h) * SSB0) / ((5 * h - 1) * SPR)
+    } else if (SR_type == "Ricker") {
+      # NOTE: verify this steepness parameterization against your SS3
+      # version's manual before relying on it -- Ricker steepness forms
+      # vary across implementations. Solved by root-finding since there is
+      # no simple closed-form analog to the BH per-recruit formula here.
+      f = function(R) {
+        SSB = R * SPR
+        (SSB / SSB0) * R0 * exp((1 / 0.8) * log(5 * h) * (1 - SSB / SSB0)) - R
+      }
+      Req = tryCatch(uniroot(f, lower = 1e-8, upper = 10 * R0)$root,
+                     error = function(e) 0)
+    } else {
+      stop("SR_type must be 'BH' or 'Ricker'")
+    }
+    max(Req, 0)
+  }
+  
+  # ---- equilibrium yield, SSB, recruitment as a function of F-multiplier
+  eq_yield = function(Fmult) {
+    pr = get_per_recruit(Fmult)
+    Req = Req_fn(pr$SPR)
+    list(Yield = Req * pr$YPR, Req = Req, SPR = pr$SPR, SSB = Req * pr$SPR)
+  }
+  
+  list(get_per_recruit = get_per_recruit, Req_fn = Req_fn, eq_yield = eq_yield,
+       SPR0 = SPR0, SSB0 = SSB0)
+}
+
+
+#-----------------------------------------------------------------------------
+# (C) MSY SEARCH
+#-----------------------------------------------------------------------------
+# calc_SS_MSY builds the engine above and searches over the F-multiplier
+# (applied uniformly to F_rel, i.e. all fleets/seasons scaled together, as
+# SS3 does) to find the value that maximizes equilibrium yield.
+#
+# Extra argument beyond build_SS_MSY_engine():
+#   Fmult_range  search range for the F-multiplier (default c(0.001, 5))
+#
+# Returns a list with MSY, the F-multiplier at MSY (and its breakdown by
+# fleet/season), SSBmsy, SSB0, SPR at MSY, SPR0, Rmsy, R0.
+#-----------------------------------------------------------------------------
+
+calc_SS_MSY = function(N_fleets, N_seas, N_morph, N_ages, 
+                       wtatage_flt, selatage_flt, Matage, fecatage,
+                       F_rel, Rseas_prop, birth_season = 1:N_morph,
+                       h, R0, SR_type = "BH",
+                       Fmult_range = c(0.001, 5)) {
+  
+  eng = build_SS_MSY_engine(N_fleets, N_seas, N_morph, N_ages, 
+                            wtatage_flt, selatage_flt, Matage, fecatage,
+                            F_rel, Rseas_prop, birth_season,
+                            h, R0, SR_type)
+  
+  obj_fn = function(Fmult) -eng$eq_yield(Fmult)$Yield
+  opt = optimize(obj_fn, interval = Fmult_range, tol = 1e-6)
+  Fmsy_mult = opt$minimum
+  msy_res = eng$eq_yield(Fmsy_mult)
+  
+  list(
+    MSY                = msy_res$Yield,
+    Fmsy_mult          = Fmsy_mult,
+    Fmsy_byfleetseason = Fmsy_mult * F_rel,   # absolute F per fleet/season
+    SSBmsy             = msy_res$SSB,
+    SSB0               = eng$SSB0,
+    SSBmsy_SSB0        = msy_res$SSB / eng$SSB0,
+    Rmsy               = msy_res$Req,
+    R0                 = R0,
+    SPR_at_Fmsy        = msy_res$SPR,
+    SPR0               = eng$SPR0
+  )
+}
+
+
+#-----------------------------------------------------------------------------
+# (D) OPTIONAL: full equilibrium yield curve, for plotting/diagnostics
+#-----------------------------------------------------------------------------
+# Evaluates equilibrium yield (and SSB, recruitment) over a grid of
+# F-multipliers, reusing a single engine build. Useful to visualize the
+# yield curve around Fmsy, or to sanity-check calc_SS_MSY()'s optimizer.
+#-----------------------------------------------------------------------------
+
+SS_yield_curve = function(Fmult_vec = seq(0, 2, length.out = 40),
+                          N_fleets, N_seas, N_morph, N_ages, 
+                          wtatage_flt, selatage_flt, Matage, fecatage,
+                          F_rel, Rseas_prop, birth_season = 1:N_morph,
+                          h, R0, SR_type = "BH") {
+  
+  eng = build_SS_MSY_engine(N_fleets, N_seas, N_morph, N_ages, 
+                            wtatage_flt, selatage_flt, Matage, fecatage,
+                            F_rel, Rseas_prop, birth_season,
+                            h, R0, SR_type)
+  
+  res = lapply(Fmult_vec, function(fm) {
+    out = eng$eq_yield(fm)
+    data.frame(Fmult = fm, Yield = out$Yield, SSB = out$SSB, Req = out$Req)
+  })
+  do.call(rbind, res)
+}
+
+
+#-----------------------------------------------------------------------------
+# (E) EXAMPLE USAGE
+#-----------------------------------------------------------------------------
+# msy_out = calc_SS_MSY(
+#   N_fleets = N_fleets, N_seas = N_seas, N_morph = N_morph,
+#   N_ages = N_ages, agePlus = agePlus,
+#   wtatage_flt = wtatage_flt, selatage_flt = selatage_flt,
+#   Matage = Matage, fecatage = fecatage,
+#   F_rel = F_rel, Rseas_prop = Rseas_prop, birth_season = birth_season,
+#   h = h, R0 = R0, SR_type = SR_type,
+#   Fmult_range = c(0.001, 5)
+# )
+#
+# print(msy_out$MSY)
+# print(msy_out$Fmsy_byfleetseason)
+# print(msy_out$SSBmsy_SSB0)
+#
+# # Yield curve, e.g. to plot near Fmsy:
+# yc = SS_yield_curve(
+#   Fmult_vec = seq(0, 2 * msy_out$Fmsy_mult, length.out = 30),
+#   N_fleets = N_fleets, N_seas = N_seas, N_morph = N_morph,
+#   N_ages = N_ages, agePlus = agePlus,
+#   wtatage_flt = wtatage_flt, selatage_flt = selatage_flt,
+#   Matage = Matage, fecatage = fecatage,
+#   F_rel = F_rel, Rseas_prop = Rseas_prop, birth_season = birth_season,
+#   h = h, R0 = R0, SR_type = SR_type
+# )
+# plot(yc$Fmult, yc$Yield, type = "l", xlab = "F multiplier", ylab = "Equilibrium yield")
+# abline(v = msy_out$Fmsy_mult, lty = 2)
+
+

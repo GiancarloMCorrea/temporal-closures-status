@@ -2,7 +2,7 @@
 # Define simulation parameters:
 
 last_yrs = 3 # last N years to get catch-per-fleet prop in projection
-seas_prop_yrs = 2019 # years to calculate seasonal prop of annual catch, make sure all stocks have these years
+seas_prop_yrs = 2019 # years to calculate seasonal prop of fleet-specific annual catch, make sure all stocks have these years
 n_yrs = 10 # number of projection years
 n_days_yr = 364 # number of days in a year for the simulation
 n_qtrs = 4 # number of quarters (or whatever) in a year
@@ -12,7 +12,9 @@ dt = 1/n_days_yr # time step as frac year in proj period
 # All stocks:
 stock_vec = c("BET", "SKJ", "YFT")
 # Dir path for model grid:
-vec_mod = c('BET' = '2025/grid', 'SKJ' = 'ESKJ_SS3_project_detailed', 'YFT' = 'update/grid')
+vec_mod = c('BET' = '2025/grid', 
+            'SKJ' = 'ESKJ_SS3_project_detailed', 
+            'YFT' = 'update/grid')
 # TAC vector for projections:
 tac_vec = c('BET' = 73000, # this is TAC
             'SKJ' = 185000, # this is recommendation. the value should be 220,000, but it crashes the stock when recruitment is not rescaled

@@ -11,6 +11,7 @@ dir.create(file.path("sims", "R"), showWarnings = FALSE)
 dir.create(file.path("sims", "F"), showWarnings = FALSE)
 dir.create(file.path("sims", "inputC"), showWarnings = FALSE)
 dir.create(file.path("sims", "predC"), showWarnings = FALSE)
+dir.create(file.path("sims", "MSY"), showWarnings = FALSE)
 
 # Read model config info:
 mod_info = read.csv(file.path("inputs", "model_info.csv"))
@@ -43,8 +44,7 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
   
   # -------------------------------------------------------------------------
   # Load input data for selected stock:
-  load(file.path("inputs", paste0("SS_input_", stock_name, ".RData")))
-  n_mods = length(save_ss_input)
+  n_mods = length(list.files(file.path("inputs", stock_name)))
   
   # Find what configs to run:
   if(!is.null(mod_config)) {
@@ -59,16 +59,17 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
   save_F = list()
   save_inputC = list()
   save_predC = list()
+  save_MSY = list()
   for(m in these_mods) {
     
-    # Extract objects from list:
-    my_input = save_ss_input[[m]]
+    this_mod = mod_info %>% filter(stock == stock_name, mod_i == m) %>% pull(mod_name)
+    load(file.path("inputs", stock_name, this_mod, "input.RData"))
     
     # For testing:
-    # list2env(my_input, envir = .GlobalEnv)
+    # list2env(save_ss_input, envir = .GlobalEnv)
     
     # Do processing
-    with(my_input, {
+    with(save_ss_input, {
     
       # Construct projected catch (tons) matrix: per fleet, quarter, day
       # No need to do it year-specific since catch patterns will be the same over years
@@ -252,7 +253,7 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
     for(y in 1:n_yrs) {
       for(q in 1:n_qtrs) {
         for(d in 1:n_days_qtr) {
-          SSB_track[y,q,d] = sum(results_m$N_track[y,q,d,] * my_input$fec_at_age[d, ]) 
+          SSB_track[y,q,d] = sum(results_m$N_track[y,q,d,] * save_ss_input$fec_at_age[d, ]) 
         }
       }
     }
@@ -271,22 +272,49 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
     }
     
     # -------------------------------------------------------------------------
+    # Calculate MSY ref points for last projection year:
+    F_rel = t(apply(results_m$F_track[, n_yrs, , ], c(1,2), sum))
+    F_rel = F_rel/sum(F_rel)
+    
+    # Calculate MSY:
+    msy_out = calc_SS_MSY(
+      N_fleets = save_ss_input$n_fleets, 
+      N_seas = n_qtrs, 
+      N_morph = n_qtrs,
+      N_ages = save_ss_input$n_ages,
+      wtatage_flt = save_ss_input$msy_wtatage, 
+      selatage_flt = save_ss_input$msy_selatage,
+      Matage = save_ss_input$msy_Matage, 
+      fecatage = save_ss_input$msy_fecatage,
+      F_rel = F_rel, 
+      Rseas_prop = save_ss_input$rec_qtr, 
+      birth_season = 1:n_qtrs,
+      h = save_ss_input$h_par, 
+      R0 = save_ss_input$R0, 
+      Fmult_range = c(0.001, 10)
+    )
+    save_MSY[[m]] = data.frame(scen = i_scen, 
+                        model = save_ss_input$mod_name,
+                        type = c("SSB_MSY", "MSY"),
+                        value = round(c(msy_out$SSBmsy, msy_out$MSY), digits = 0) )
+    
+    # -------------------------------------------------------------------------
     # Format input Catch, pred Catch, SSB, F, R for plotting:
     # TODO: try saving objects as arrays to save some storage
     
     # SSB format:
     SSB_df = as.data.frame(as.table(SSB_track), stringsAsFactors = FALSE) %>% 
       mutate(across(where(is.character), as.integer),
-             Freq = round(Freq, digits = 1)) # to save some storage space
+             Freq = round(Freq, digits = 0)) # to save some storage space
     colnames(SSB_df) = c("Year", "Quarter", "Day", "Value")
-    save_SSB[[m]] = SSB_df %>% mutate(scen = i_scen, model = my_input$mod_name)
+    save_SSB[[m]] = SSB_df %>% mutate(scen = i_scen, model = save_ss_input$mod_name)
     
     # R format:
     R_df = as.data.frame(as.table(R_track), stringsAsFactors = FALSE) %>% 
       mutate(across(where(is.character), as.integer),
-             Freq = round(Freq, digits = 1)) # to save some storage space
+             Freq = round(Freq, digits = 0)) # to save some storage space
     colnames(R_df) = c("Year", "Quarter", "Value")
-    save_R[[m]] = R_df %>% mutate(scen = i_scen, model = my_input$mod_name) 
+    save_R[[m]] = R_df %>% mutate(scen = i_scen, model = save_ss_input$mod_name) 
     
     # F format:
     F_df = as.data.frame(as.table(results_m$F_track), stringsAsFactors = FALSE) %>% 
@@ -295,7 +323,7 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
     # Aggregate:
     F_df = F_df %>% group_by(Year, Quarter, Day) %>% summarise(Value = round(sum(Value), digits = 5), 
                                                                .groups = "drop")
-    save_F[[m]] = F_df %>% mutate(scen = i_scen, model = my_input$mod_name) 
+    save_F[[m]] = F_df %>% mutate(scen = i_scen, model = save_ss_input$mod_name) 
     
     # input Catch format:
     inputC_df = as.data.frame(as.table(results_m$fleet_proj), stringsAsFactors = FALSE) %>% 
@@ -306,8 +334,8 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
     # Aggregate:
     inputC_df = inputC_df %>% group_by(Fleet_Gr, Quarter, Day) %>% summarise(Value = sum(Value), .groups = "drop")
     # to save some storage:
-    inputC_df = inputC_df %>% mutate(Value = round(Value, digits = 2)) 
-    save_inputC[[m]] = inputC_df %>% mutate(scen = i_scen, model = my_input$mod_name)
+    inputC_df = inputC_df %>% mutate(Value = round(Value, digits = 1)) 
+    save_inputC[[m]] = inputC_df %>% mutate(scen = i_scen, model = save_ss_input$mod_name)
     
     # pred Catch format:
     predC_df = as.data.frame(as.table(results_m$predC_track), stringsAsFactors = FALSE) %>% 
@@ -318,12 +346,15 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
     # Aggregate:
     predC_df = predC_df %>% group_by(Fleet_Gr, Year, Quarter, Day) %>% summarise(Value = sum(Value), .groups = "drop")
     # to save some storage:
-    predC_df = predC_df %>% mutate(Value = round(Value, digits = 2)) 
-    save_predC[[m]] = predC_df %>% mutate(scen = i_scen, model = my_input$mod_name)
+    predC_df = predC_df %>% mutate(Value = round(Value, digits = 1)) 
+    save_predC[[m]] = predC_df %>% mutate(scen = i_scen, model = save_ss_input$mod_name)
+    
+    # Remove:
+    rm(save_ss_input)
     
     # cat("Model_", m, "ready.", "\n")
     
-  }
+  } # mod config loop
   
   # Merge output df:
   save_SSB = bind_rows(save_SSB)
@@ -331,6 +362,7 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
   save_F = bind_rows(save_F)
   save_inputC = bind_rows(save_inputC)
   save_predC = bind_rows(save_predC)
+  save_MSY = bind_rows(save_MSY)
   
   # Save outputs
   saveRDS(save_SSB, file = file.path("sims", "SSB", paste0("sim_", i_scen, ".RDS")), compress = "xz")
@@ -338,7 +370,8 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
   saveRDS(save_F, file = file.path("sims", "F", paste0("sim_", i_scen, ".RDS")), compress = "xz")
   saveRDS(save_inputC, file = file.path("sims", "inputC", paste0("sim_", i_scen, ".RDS")), compress = "xz")
   saveRDS(save_predC, file = file.path("sims", "predC", paste0("sim_", i_scen, ".RDS")), compress = "xz")
-
+  saveRDS(save_MSY, file = file.path("sims", "MSY", paste0("sim_", i_scen, ".RDS")), compress = "xz")
+  
 } )# parallel loop over sims
 
 plan(sequential)

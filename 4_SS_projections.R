@@ -5,7 +5,6 @@ require(r4ss)
 require(tidyr)
 source("2_set_params.R") # Read simulation parameters
 options(max.print=1000000) # important for forecast file
-dir.create("outputs", showWarnings = FALSE) # to save SS projections
 
 # Copy SS input files to folder
 dir.create("SS_proj", showWarnings = FALSE)
@@ -29,26 +28,23 @@ for(s in seq_along(stock_vec)) {
                        vec_mod[stock_name])
   all_mods = list.dirs(path = mod_path, full.names = TRUE, recursive = FALSE)
   
-  # Load SS inputs used in closure scenarios:
-  load(file.path("inputs", paste0("SS_input_", stock_name, ".RData")))
-  
   # Loop over model configs:
   df_bio = list()
   for(m in seq_along(all_mods)) {
+    
+    # Load SS inputs used in closure scenarios:
+    load(file.path("inputs", stock_name, basename(all_mods[m]), "input.RData"))
     
     # Copy SS inputs:
     copy_SS_inputs(dir.old = all_mods[m], dir.new = file.path("SS_proj", stock_name, basename(all_mods[m])), 
                    create.dir = TRUE, overwrite = TRUE, copy_par = TRUE, verbose = FALSE)
     
-    # Select input config:
-    this_input = save_ss_input[[m]]
-    
     # Make sure we are dealing with same model:
-    if(!identical(basename(all_mods[m]), this_input$mod_name)) stop("Read model and input model data do not come from the same model.")
+    if(!identical(basename(all_mods[m]), save_ss_input$mod_name)) stop("Read model and input model data do not come from the same model.")
     
     # Define annual catch:
-    if(ann_catch_type == 'status-quo') ann_catch = this_input$ann_catch_sq
-    if(ann_catch_type == 'msy') ann_catch = this_input$MSY
+    if(ann_catch_type == 'status-quo') ann_catch = save_ss_input$ann_catch_sq
+    if(ann_catch_type == 'msy') ann_catch = save_ss_input$MSY
     if(ann_catch_type == 'tac') ann_catch = tac_vec[stock_name]
     
     # Read data:
@@ -93,13 +89,14 @@ for(s in seq_along(stock_vec)) {
     myfore$Nforecastyrs = n_yrs # number of forecast years
     myfore$Fcast_years[1:4] = c(mydata$endyr, mydata$endyr, mydata$endyr, mydata$endyr) # IMPORTANT: note that last year selex pattern is used
     myfore$fcast_rec_option = 1 # apply rec scalar
-    myfore$fcast_rec_val = round(this_input$rec_factor, digits = 4) # rec scalar
+    myfore$fcast_rec_val = round(save_ss_input$rec_factor, digits = 4) # rec scalar
+    myfore$Bmark_years[1:6] = mydata$endyr # just for validation, not really needed
     myfore$InputBasis = 2
     
     # Create projection catch data frame
-    catch_per_fleet = this_input$catch_flt_prop * ann_catch
-    catch_flt_seas = sweep(this_input$catch_flt_seas_prop, 2, catch_per_fleet, `*`)
-    colnames(catch_flt_seas) = 1:this_input$n_fleets
+    catch_per_fleet = save_ss_input$catch_flt_prop * ann_catch
+    catch_flt_seas = sweep(save_ss_input$catch_flt_seas_prop, 2, catch_per_fleet, `*`)
+    colnames(catch_flt_seas) = 1:save_ss_input$n_fleets
     rownames(catch_flt_seas) = 1:n_qtrs
     catch_long = as.data.frame(as.table(catch_flt_seas), stringsAsFactors = FALSE) %>% 
       rename(Seas = Var1, Fleet = Var2, Catch = Freq)
@@ -120,12 +117,12 @@ for(s in seq_along(stock_vec)) {
     df_bio[[m]] = mymod$timeseries %>% filter(Yr %in% fore_yrs) %>% select(Yr, Seas, SpawnBio, Recruit_0) %>%
       mutate(model = basename(all_mods[m]))
     
-    # Remove to save storage:
-    rm(mymod)
-    
     # Progress indicator:
-    cat(stock_name, "Model", this_input$mod_name, "(", m, "out of", length(all_mods), ") done.", "\n")
-
+    cat(stock_name, "Model", save_ss_input$mod_name, "(", m, "out of", length(all_mods), ") done.", "\n")
+    
+    # Remove to save storage:
+    rm(mymod, save_ss_input)
+    
   } # model config loop
   
   # Merge:
@@ -139,5 +136,5 @@ for(s in seq_along(stock_vec)) {
 } # stock loop
 
 # Save it:
-saveRDS(save_fore, file = file.path("outputs", "SS_catch_proj.rds"))
-saveRDS(save_bio, file = file.path("outputs", "SS_bio_proj.rds"))
+saveRDS(save_fore, file = file.path("SS_proj", "SS_catch_proj.rds"))
+saveRDS(save_bio, file = file.path("SS_proj", "SS_bio_proj.rds"))
