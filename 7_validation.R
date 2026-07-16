@@ -13,7 +13,7 @@ scen_df = readRDS(file.path("inputs", "scen_df.rds"))
 
 # -------------------------------------------------------------------------
 # Read SS outputs:
-SSB_SS = readRDS(file.path(dir_output, "SS_bio_proj.rds")) 
+SSB_SS = readRDS(file.path("SS_proj", "SS_bio_proj.rds")) 
 
 # Subset only model configs run:
 SSB_SS = SSB_SS %>% filter(model %in% mod_config)
@@ -24,7 +24,6 @@ SSB_SS = SSB_SS %>% group_by(stock) %>% mutate(minYr = min(Yr, na.rm = TRUE)) %>
 
 # Add Time column:
 SSB_SS = SSB_SS %>% mutate(Time = Year + (1 + (Seas - 1) * n_days_qtr)/n_days_yr)
-
 
 # -------------------------------------------------------------------------
 # Read daily model outputs:
@@ -53,7 +52,7 @@ ggplot(data = R_filt, aes(x = Time, y = Value)) +
 this_stock = "BET"
 
 # SS Forecast catch:
-ForeCatch_SS = readRDS(file.path(dir_output, "SS_catch_proj.rds")) %>% filter(stock == this_stock) %>%
+ForeCatch_SS = readRDS(file.path("SS_proj", "SS_catch_proj.rds")) %>% filter(stock == this_stock) %>%
   mutate(Seas = as.integer(Seas), Fleet = as.integer(Fleet))
 # Add Year column from 1 to n_projection_years:
 ForeCatch_SS = ForeCatch_SS %>% mutate(minYr = min(Yr, na.rm = TRUE)) %>% ungroup() %>%
@@ -67,7 +66,7 @@ ForeCatch_Gr = ForeCatch_Gr %>% mutate(Time = Year + (1 + (Seas - 1) * n_days_qt
 
 # Daily model forecast:
 predC = readRDS(file.path(dir_output, "predC_merged.rds")) %>% left_join(scen_df, by = "scen") %>%
-  filter(stock == this_stock)
+  filter(stock == this_stock, closed_flt == "None") # just select one scenario
 # Group by year and season:
 predC_Gr = predC %>% group_by(Year, Quarter, Fleet_Gr) %>% summarise(Catch = sum(Value), .groups = "drop")
 # Add Time column:

@@ -18,7 +18,7 @@ predC_df = readRDS(file.path(dir_output, "predC_merged.RDS"))
 # -------------------------------------------------------------------------
 # Check pred vs input catch are equal:
 inputC_vec = inputC_df %>% pull(Value)
-predC_vec = predC_df %>% pull(Value)
+predC_vec = predC_df %>% filter(Year == n_yrs) %>% pull(Value)
 diff_vec = inputC_vec - predC_vec
 range(diff_vec)
 
@@ -31,6 +31,7 @@ this_scen = 1 # select one scenario with no closure to plot
 this_fleet = "PSLS" 
 
 plot_df = predC_df %>% filter(scen == this_scen, 
+                              Year == n_yrs,
                               Fleet_Gr == this_fleet)
 plot_df = plot_df %>% mutate(Time = as.integer((Day + (Quarter - 1) * n_days_qtr)))
 
@@ -55,6 +56,7 @@ these_scen = sub_scen_df$scen
 
 # Only select one fleet and model:
 plot_df = predC_df %>% filter(scen %in% these_scen, 
+                              Year == n_yrs,
                               Fleet_Gr == this_fleet)
 plot_df = plot_df %>% mutate(Time = as.integer((Day + (Quarter - 1) * n_days_qtr)))
 # Left join with no closure data frame:
@@ -79,7 +81,7 @@ p1 = ggplot(data = plot_df %>% filter(is.na(catch_dist_type)),
   ) +
   geom_col(aes(fill = name), width = 0.5) +
   xlab("Day of the year") + ylab("Daily catch (tons)") +
-  coord_cartesian(expand = c(1, 0, 0, 0), ylim = c(0, 60)) +
+  coord_cartesian(expand = c(1, 0, 0, 0), ylim = c(0, 70)) +
   theme(legend.position = "none",
         strip.background = element_blank()) 
 
@@ -93,7 +95,7 @@ p2 = ggplot(data = plot_df %>% filter_out(is.na(catch_dist_type)), aes(x = Time,
   ) +
   geom_col(aes(fill = name), width = 0.5) +
   xlab("Day of the year") + ylab("Daily catch (tons)") +
-  coord_cartesian(expand = c(1, 0, 0, 0), ylim = c(0, 60)) +
+  coord_cartesian(expand = c(1, 0, 0, 0), ylim = c(0, 70)) +
   theme(legend.position = "none",
         strip.background = element_blank()) +
   facet_grid(catch_dist_prop ~ catch_dist_type)
@@ -390,3 +392,76 @@ p3 = ggplot(data = plot_df4, aes(x = x_var, y = y_var, fill = perc_diff)) +
   facet_grid2(closed_qtr ~ stock) 
 ggsave(filename = file.path("figures", "R_mean_perc.png"), plot = p3, 
        width = 170, height = 170, units = "mm", dpi = 300)
+
+# -------------------------------------------------------------------------
+# Plot SSB_MSY and MSY final projection year
+
+# Read output
+MSY_df = readRDS(file.path(dir_output, "MSY_merged.RDS"))
+
+# Add scenario information:
+plot_df = MSY_df %>% left_join(scen_df, by = "scen")
+# Redistribution as percentage:
+plot_df = plot_df %>% mutate(catch_dist_prop = catch_dist_prop*100)
+# Filter redistribution type:
+plot_df = plot_df %>% filter(catch_dist_type %in% c(NA, "year"))
+# Make factor variables:
+plot_df = plot_df %>% mutate(closed_flt = factor(closed_flt),
+                             closed_end_day = factor(closed_end_day),
+                             stock = factor(stock),
+                             catch_dist_prop = factor(catch_dist_prop),
+                             closed_qtr = factor(closed_qtr, 
+                                                 levels = 1:n_qtrs,
+                                                 labels = paste0("Quarter ", 1:n_qtrs)))
+
+# First, create data frame for "None" fishery closed:
+plot_df1 = plot_df %>% filter(closed_flt == "None")
+
+# Second, create data frame for some kind of closure:
+plot_df2 = plot_df %>% filter(closed_flt != "None")
+
+# Attach no closure values to closure data.frame:
+plot_df3 = left_join(plot_df2, plot_df1 %>% select(model, stock, type, ann_catch, value) %>% rename(Value_open = value),
+                     by = c("model", "stock", "type", "ann_catch"))
+# Calculate % increase due to closure with respect to no closure scenario:
+plot_df3 = plot_df3 %>% mutate(perc_diff = ((value - Value_open)/Value_open)*100)
+# Replace Inf or NaN with NA (this should not happen)
+plot_df3 = plot_df3 %>% mutate(perc_diff = if_else(is.nan(perc_diff)|is.infinite(perc_diff), NA, perc_diff))
+
+# Plot type tile
+plot_df4 = plot_df3 %>% 
+  mutate(x_var = interaction(closed_flt, sep = " | "),
+         y_var = interaction(closed_end_day, catch_dist_prop, sep = " | "))
+
+# Make plot MSY:
+p4 = ggplot(data = plot_df4 %>% filter(type == "MSY"), aes(x = x_var, y = y_var, fill = perc_diff)) +
+  geom_tile() +
+  geom_text(aes(label = sprintf("%.1f", perc_diff)),
+            size = 3,
+            colour = "white") +
+  scale_fill_viridis_c(name = "% MSY difference") +
+  xlab("Closed fleet") + ylab("Number of closed days | % catch redistribution") +
+  theme_minimal() +
+  theme(legend.position = "bottom",
+        axis.text.x = element_text(angle = 90, hjust = 1, size = 9),
+        axis.text.y = element_text(size = 9)) +
+  facet_grid2(closed_qtr ~ stock) 
+ggsave(filename = file.path("figures", "MSY_endyr_perc.png"), plot = p4, 
+       width = 170, height = 170, units = "mm", dpi = 300)
+
+# Make plot SSB_MSY:
+p5 = ggplot(data = plot_df4 %>% filter(type == "SSB_MSY"), aes(x = x_var, y = y_var, fill = perc_diff)) +
+  geom_tile() +
+  geom_text(aes(label = sprintf("%.1f", perc_diff)),
+            size = 3,
+            colour = "white") +
+  scale_fill_viridis_c(name = "% SSB_MSY difference") +
+  xlab("Closed fleet") + ylab("Number of closed days | % catch redistribution") +
+  theme_minimal() +
+  theme(legend.position = "bottom",
+        axis.text.x = element_text(angle = 90, hjust = 1, size = 9),
+        axis.text.y = element_text(size = 9)) +
+  facet_grid2(closed_qtr ~ stock) 
+ggsave(filename = file.path("figures", "SSBMSY_endyr_perc.png"), plot = p5, 
+       width = 170, height = 170, units = "mm", dpi = 300)
+
