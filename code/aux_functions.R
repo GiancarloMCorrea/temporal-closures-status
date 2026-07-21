@@ -100,6 +100,29 @@ BH_fun = function(R_0, SSB_0, h_par, SSB_val) {
 }
 
 
+# -------------------------------------------------------------------------
+# Format DF for plotting:
+format_df = function(my_df) {
+  
+  # Redistribution as percentage:
+  my_df = my_df %>% mutate(catch_dist_prop = catch_dist_prop*100)
+  # Filter redistribution type:
+  my_df = my_df %>% filter(catch_dist_type %in% c(NA, "year"))
+  # Make factor variables:
+  my_df = my_df %>% mutate(closed_flt = factor(closed_flt),
+                           closed_end_day = factor(closed_end_day),
+                           stock = factor(stock),
+                           catch_dist_prop = factor(catch_dist_prop),
+                           closed_qtr = factor(closed_qtr, 
+                                                   levels = 1:n_qtrs,
+                                                   labels = paste0("Quarter ", 1:n_qtrs)))
+  # Return:
+  return(my_df)
+  
+}
+
+
+
 #=============================================================================
 # calc_MSY.R
 #

@@ -1,0 +1,178 @@
+
+rm(list = ls())
+require(dplyr)
+require(readxl)
+require(r4ss)
+require(tidyr)
+require(ggh4x)
+source("2_set_params.R") # Read simulation parameters
+set_theme(theme_bw())
+
+# -------------------------------------------------------------------------
+# Explore catch per SS fleet:
+
+# Path where models are saved:
+shr_path = "C:/Use/OneDrive - AZTI/General - MSE_TROPIC_ICCAT/SS3_outputs/Grids3Species"
+
+# Read SS data files:
+bet_dat = SS_readdat(file = file.path(shr_path, "BET", vec_mod["BET"], "M0.32_h0.8_PS", "data.ss"), verbose = FALSE)
+yft_dat = SS_readdat(file = file.path(shr_path, "YFT", vec_mod["YFT"], "22_ref_case_midM_h08", "_data_YFT_2024.dat"), verbose = FALSE)
+skj_dat = SS_readdat(file = file.path(shr_path, "SKJ", vec_mod["SKJ"], "noBuoy_50thGrowth_h0.8", "data.ss"), verbose = FALSE)
+
+# Merge catch information:
+merged_df = rbind(bet_dat$catch %>% mutate(stock = "BET", fleet_gr = fleet_cat[["BET"]][fleet]),
+                  yft_dat$catch %>% mutate(stock = "YFT", fleet_gr = fleet_cat[["YFT"]][fleet]),
+                  skj_dat$catch %>% mutate(stock = "SKJ", fleet_gr = fleet_cat[["SKJ"]][fleet]))
+
+# Filter:
+merged_df = merged_df %>% filter(year >= 2018)
+# Aggregate by fleet gr:
+agg_df = merged_df %>% group_by(year, seas, fleet_gr, stock) %>%
+  summarise(catch = sum(catch), .groups = "drop")
+# Exclude OTH fleet:
+agg_df = agg_df %>% filter_out(fleet_gr == "OTH")
+# Catch x 1000 tons
+agg_df = agg_df %>% mutate(catch2 = catch/1000)
+
+# Make plot:
+p1 = ggplot(data = agg_df, aes(x = factor(year), y = catch2, fill = factor(seas))) +
+  geom_col() +
+  scale_fill_brewer(palette = "Set1") +
+  xlab(NULL) + ylab("Catch (x1000 tons)") +
+  guides(fill = guide_legend(title = "Season:")) +
+  theme(legend.position = "bottom",
+        axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1),
+        strip.background = element_blank()) +
+  facet_grid2(stock ~ fleet_gr, scales = "free_y")
+ggsave(filename = file.path("figures", "explore_catch.png"), plot = p1, 
+       width = 170, height = 130, units = "mm", dpi = 300)
+
+# Make plot:
+p2 = ggplot(data = agg_df, aes(x = factor(year), y = catch2, fill = factor(seas))) +
+  geom_col(position = "fill") +
+  scale_fill_brewer(palette = "Set1") +
+  xlab(NULL) + ylab("Catch (%)") +
+  scale_y_continuous(
+    labels = scales::label_percent(),
+    expand = c(0, 0)
+  )+
+  guides(fill = guide_legend(title = "Season:")) +
+  theme(legend.position = "bottom",
+        axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1),
+        strip.background = element_blank()) +
+  facet_grid2(stock ~ fleet_gr, scales = "free_y")
+ggsave(filename = file.path("figures", "explore_catch2.png"), plot = p2, 
+       width = 170, height = 130, units = "mm", dpi = 300)
+
+
+# -------------------------------------------------------------------------
+# Explore effort data (ICCAT database Task 2):
+eff_df = read_excel("data/t2ce_ETRO-PS1991-2024_bySchool_v1.xlsx", sheet = "Data")
+
+head(eff_df)
+
+# Filter data >= 2018:
+subdat = eff_df %>% filter(YearC >= 2018)
+# Create Quarter column:
+subdat = subdat %>% mutate(Quarter = if_else(TimePeriodID %in% 1:3, 1, 
+                                             if_else(TimePeriodID %in% 4:6, 2, 
+                                                     if_else(TimePeriodID %in% 7:9, 3, 4))))
+
+table(subdat$TimePeriodID)
+table(subdat$GearCode)
+table(subdat$FlagName)
+table(subdat$FishMode)
+table(subdat$Eff1Type)
+table(subdat$Eff1Type, subdat$FishMode)
+
+# Filter only FADs:
+faddat = subdat %>% filter(FishMode == "FAD")
+table(faddat$Eff1Type)
+table(faddat$Eff2Type)
+
+# Filter only No. Sets effort:
+eff1_dat = faddat %>% filter(Eff1Type == "NO.SETS") %>% 
+  select(FlagName, YearC, Quarter, Eff1) %>% rename(Eff = Eff1)
+eff2_dat = faddat %>% filter(Eff2Type == "NO.SETS") %>% 
+  select(FlagName, YearC, Quarter, Eff2) %>% rename(Eff = Eff2)
+# Merge:
+eff_dat = rbind(eff1_dat, eff2_dat)
+# Aggregate over Year, Quarter:
+agg_dat = eff_dat %>% group_by(FlagName, YearC, Quarter) %>% 
+  summarise(Eff = sum(Eff), .groups = "drop")
+# Fix Belize data (it seems there is an scale error):
+agg_dat = agg_dat %>% mutate(Eff = if_else(FlagName == "Belize" & YearC %in% 2020:2022, Eff/1000, Eff))
+# Add TOTAL effort type:
+total_dat = agg_dat %>% group_by(YearC, Quarter) %>% 
+  summarise(Eff = sum(Eff), .groups = "drop") %>% mutate(FlagName = "Total", .before = "YearC")
+# Add to previous df:
+agg_dat = rbind(agg_dat, total_dat)
+
+# Plot:
+p3 = ggplot(data = agg_dat, aes(x = factor(YearC), y = Eff, fill = factor(Quarter))) +
+  geom_bar(position="stack", stat="identity") +
+  scale_fill_brewer(palette = "Set1") +
+  xlab(NULL) + ylab("Effort (Number of FAD sets)") +
+  guides(fill = guide_legend(title = "Season:")) +
+  theme(legend.position = "bottom",
+        axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1),
+        strip.background = element_blank()) +
+  facet_wrap(~ FlagName, scales = "free_y")
+ggsave(filename = file.path("figures", "explore_effort1.png"), plot = p3, 
+       width = 170, height = 130, units = "mm", dpi = 300)
+
+# Plot:
+p4 = ggplot(data = agg_dat, aes(x = factor(YearC), y = Eff, fill = factor(Quarter))) +
+  geom_col(position = "fill") +
+  scale_fill_brewer(palette = "Set1") +
+  xlab(NULL) + ylab("Effort (Number of FAD sets %)") +
+  scale_y_continuous(
+    labels = scales::label_percent(),
+    expand = c(0, 0)
+  )+
+  guides(fill = guide_legend(title = "Season:")) +
+  theme(legend.position = "bottom",
+        axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1),
+        strip.background = element_blank()) +
+  facet_wrap(~ FlagName, scales = "free_y")
+ggsave(filename = file.path("figures", "explore_effort2.png"), plot = p4, 
+       width = 170, height = 130, units = "mm", dpi = 300)
+
+# # Filter only FSC:
+# fscdat = subdat %>% filter(FishMode == "FSC")
+# table(faddat$Eff1Type)
+# 
+# # Filter only No. Sets effort:
+# eff1_dat = fscdat %>% filter(Eff1Type == "NO.SETS")
+# # Aggregate over Year, Quarter:
+# eff1_dat = eff1_dat %>% group_by(FlagName, YearC, Quarter) %>% 
+#   summarise(Eff = sum(Eff1), .groups = "drop")
+# # Plot:
+# ggplot(data = eff1_dat, aes(x = factor(YearC), y = Eff, fill = factor(Quarter))) +
+#   geom_bar(position="stack", stat="identity") +
+#   scale_fill_brewer(palette = "Set1") +
+#   xlab(NULL) + ylab("Effort (No. Sets)") +
+#   guides(fill = guide_legend(title = "Season:")) +
+#   theme(legend.position = "bottom",
+#         axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1),
+#         strip.background = element_blank()) +
+#   facet_wrap(~ FlagName, scales = "free_y")
+
+# Plot Catch per CPC:
+
+# Aggregate over Year, Quarter:
+catch_dat = eff1_dat %>% group_by(FlagName, YearC, Quarter) %>% 
+  summarise(YFT = sum(YFT)/1000, 
+            BET = sum(BET)/1000, 
+            SKJ = sum(SKJ)/1000, .groups = "drop")
+
+# Plot:
+ggplot(data = catch_dat, aes(x = factor(YearC), y = SKJ, fill = factor(Quarter))) +
+  geom_bar(position="stack", stat="identity") +
+  scale_fill_brewer(palette = "Set1") +
+  xlab(NULL) + ylab("Catch (tonnes)") +
+  guides(fill = guide_legend(title = "Season:")) +
+  theme(legend.position = "bottom",
+        axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1),
+        strip.background = element_blank()) +
+  facet_wrap(~ FlagName, scales = "free_y")
