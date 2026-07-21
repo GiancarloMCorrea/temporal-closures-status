@@ -333,7 +333,7 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
       mutate(across(where(is.character), as.integer)) 
     colnames(F_df) = c("Fleet", "Year", "Quarter", "Day", "Value")
     # Aggregate over fleets:
-    F_df = F_df %>% group_by(Year, Quarter, Day) %>% summarise(Value = round(sum(Value), digits = 5), 
+    F_df = F_df %>% group_by(Year, Quarter, Day) %>% summarise(Value = round(sum(Value), digits = 8), 
                                                                .groups = "drop")
     save_F[[m]] = F_df %>% mutate(scen = i_scen, model = save_ss_input$mod_name) 
     
@@ -342,7 +342,7 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
       mutate(across(where(is.character), as.integer)) 
     colnames(FAA_df) = c("Year", "Quarter", "Day", "Age", "Value")
     # Aggregate over ages (find mean value):
-    FAA_df = FAA_df %>% group_by(Year, Quarter, Day) %>% summarise(Value = round(mean(Value), digits = 5), 
+    FAA_df = FAA_df %>% group_by(Year, Quarter, Day) %>% summarise(Value = round(mean(Value), digits = 8), 
                                                                .groups = "drop")
     save_FAA[[m]] = FAA_df %>% mutate(scen = i_scen, model = save_ss_input$mod_name) 
     
