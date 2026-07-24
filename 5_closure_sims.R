@@ -156,14 +156,14 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
       # TODO: include method to avoid possible errors when N <= 0
       
       # Create array to track daily F:
-      F_track = array(NA, dim = c(n_fleets, n_yrs, n_qtrs, n_days_qtr),
+      F_track = array(0, dim = c(n_fleets, n_yrs, n_qtrs, n_days_qtr),
                         dimnames = list(1:n_fleets,
                                         1:n_yrs, 
                                         1:n_qtrs, 
                                         1:n_days_qtr) )
       
       # Create array to track FAA per day (aggregated over fleets):
-      FAA_track = array(NA, dim = c(n_yrs, n_qtrs, n_days_qtr, n_sages),
+      FAA_track = array(0, dim = c(n_yrs, n_qtrs, n_days_qtr, n_sages),
                       dimnames = list(1:n_yrs, 
                                       1:n_qtrs, 
                                       1:n_days_qtr,
@@ -179,35 +179,61 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
       # Daily M:
       M_d <- M_track * dt
       
+      # Convergence F check:
+      max_outer <- 25      # upper cap so it can't loop forever
+      tol_outer <- 1e-7    # convergence tolerance on F-at-age (absolute)
+      
       for(y in 1:n_yrs) {
         for(q in 1:n_qtrs) {
           for(d in 1:n_days_qtr) {
             
-            track_faa = numeric(n_sages)
-            for(f in 1:n_fleets) {
-              
-              sel_f <- sel_at_age[f,d,] # sel at age for fleet
-              target_catch <- fleet_proj[f,q,d] # daily catch in tonnes
-              N_curr = N_track[y,q,d,] # N at age
-              wt_f = wt_at_age_flt[f,d,]
-              
-              if (target_catch <= 0) {
-                F_track[f,y,q,d] = 0 # zero F if zero catch (due to closure or whatever)
-              } else { # if positive catch
-                f_lo <- 0; f_hi <- 0.1 # daily F, should be small since daily
-                for (iter in 1:60) { # find F iteratively
-                  f_mid <- (f_lo + f_hi) / 2
-                  F_d   <- f_mid * sel_f   # daily F-at-age (scaled to year)
-                  Z_d   <- F_d + M_d[q,] # daily M and F
-                  C_est <- sum((F_d / Z_d) * N_curr * (1 - exp(-Z_d)) * wt_f) 
-                  if (C_est < target_catch) f_lo <- f_mid else f_hi <- f_mid
+            # N current
+            N_curr <- N_track[y,q,d,]
+            
+            # initialize daily F-at-age for all fleets to zero
+            F_d_mat <- matrix(0, n_fleets, n_sages)
+            for (outer in 1:max_outer) { # a few outer passes for convergence across fleets
+              F_d_mat_prev <- F_d_mat   # snapshot BEFORE this pass updates anything
+              for (f in 1:n_fleets) {
+                sel_f <- sel_at_age[f,d,]
+                target_catch <- fleet_proj[f,q,d]
+                wt_f <- wt_at_age_flt[f,d,]
+                
+                if (target_catch > 0) {
+                  f_lo <- 0; f_hi <- 0.1
+                  # Z uses ALL fleets' current F-at-age + M
+                  totF <- colSums(F_d_mat)
+                  F_d_other <- totF - F_d_mat[f,]
+                  for (iter in 1:60) {
+                    f_mid <- (f_lo + f_hi) / 2
+                    F_d_f <- f_mid * sel_f
+                    Z_d <- F_d_f + F_d_other + M_d[q,]
+                    C_est <- sum((F_d_f / Z_d) * N_curr * (1 - exp(-Z_d)) * wt_f)
+                    if (C_est < target_catch) f_lo <- f_mid else f_hi <- f_mid
+                    if(f_hi - f_lo < 1e-9) break # tolerance
+                  }
+                  F_track[f,y,q,d] <- f_mid
+                  predC_track[f,y,q,d] = C_est
+                  F_d_mat[f,] <- f_mid * sel_f
                 }
-                F_track[f,y,q,d] <- (f_lo + f_hi) / 2
-                predC_track[f,y,q,d] = C_est
+              } # fleet loop
+              # --- Convergence check ---
+              max_delta <- max(abs(F_d_mat - F_d_mat_prev))
+              if (max_delta < tol_outer) {
+                converged  <- TRUE
+                outer_used <- outer
+                break
               }
-              # Aggregate Fs to get track_faa:
-              track_faa = track_faa + F_track[f,y,q,d]*sel_f
-            } # fleet loop
+            } # outer loop
+            
+            # Warning if not converged
+            # if (!converged) {
+            #   warning(sprintf(
+            #     "y=%d q=%d d=%d: outer loop did NOT converge within %d passes (last max_delta=%.2e)",
+            #     y, q, d, max_outer, max_delta))
+            # }
+            # FAA over fleets:
+            track_faa = colSums(F_d_mat)
             # Save FAA:
             FAA_track[y,q,d,] = track_faa
             
