@@ -10,6 +10,7 @@ set_theme(theme_bw())
 
 # -------------------------------------------------------------------------
 # Explore catch per SS fleet:
+# IMPORTANT: SS_projections.R should be run before this
 
 # Path where models are saved:
 shr_path = "C:/Use/OneDrive - AZTI/General - MSE_TROPIC_ICCAT/SS3_outputs/Grids3Species"
@@ -19,10 +20,19 @@ bet_dat = SS_readdat(file = file.path(shr_path, "BET", vec_mod["BET"], "M0.32_h0
 yft_dat = SS_readdat(file = file.path(shr_path, "YFT", vec_mod["YFT"], "22_ref_case_midM_h08", "_data_YFT_2024.dat"), verbose = FALSE)
 skj_dat = SS_readdat(file = file.path(shr_path, "SKJ", vec_mod["SKJ"], "noBuoy_50thGrowth_h0.8", "data.ss"), verbose = FALSE)
 
+# Read Forecast files:
+bet_fore = SS_readforecast(file = file.path("SS_proj", "BET", "M0.32_h0.8_PS", "forecast.ss"), verbose = FALSE)
+yft_fore = SS_readforecast(file = file.path("SS_proj", "YFT", "22_ref_case_midM_h08", "forecast.ss"), verbose = FALSE) 
+skj_fore = SS_readforecast(file = file.path("SS_proj", "SKJ", "noBuoy_50thGrowth_h0.8", "forecast.ss"), verbose = FALSE)
+
 # Merge catch information:
-merged_df = rbind(bet_dat$catch %>% mutate(stock = "BET", fleet_gr = fleet_cat[["BET"]][fleet]),
-                  yft_dat$catch %>% mutate(stock = "YFT", fleet_gr = fleet_cat[["YFT"]][fleet]),
-                  skj_dat$catch %>% mutate(stock = "SKJ", fleet_gr = fleet_cat[["SKJ"]][fleet]))
+merged_df = rbind(bet_dat$catch %>% select(-catch_se) %>% mutate(stock = "BET", fleet_gr = fleet_cat[["BET"]][fleet]),
+                  bet_fore$ForeCatch %>% filter(year > bet_dat$endyr, year <= lst_c_yr) %>% rename(catch = catch_or_F) %>% mutate(stock = "BET", fleet_gr = fleet_cat[["BET"]][fleet]),
+                  yft_dat$catch %>% select(-catch_se) %>% mutate(stock = "YFT", fleet_gr = fleet_cat[["YFT"]][fleet]),
+                  yft_fore$ForeCatch %>% filter(year > yft_dat$endyr, year <= lst_c_yr) %>% rename(catch = catch_or_F) %>% mutate(stock = "YFT", fleet_gr = fleet_cat[["YFT"]][fleet]),
+                  skj_dat$catch %>% select(-catch_se) %>% mutate(stock = "SKJ", fleet_gr = fleet_cat[["SKJ"]][fleet]),
+                  skj_fore$ForeCatch %>% filter(year > skj_dat$endyr, year <= lst_c_yr) %>% rename(catch = catch_or_F) %>% mutate(stock = "SKJ", fleet_gr = fleet_cat[["SKJ"]][fleet])
+)
 
 # Filter:
 merged_df = merged_df %>% filter(year >= 2018)
@@ -43,7 +53,7 @@ p1 = ggplot(data = agg_df, aes(x = factor(year), y = catch2, fill = factor(seas)
   theme(legend.position = "bottom",
         axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1),
         strip.background = element_blank()) +
-  facet_grid2(stock ~ fleet_gr, scales = "free_y")
+  facet_grid2(stock ~ fleet_gr, scales = "free_y", independent = "y")
 ggsave(filename = file.path("figures", "explore_catch.png"), plot = p1, 
        width = 170, height = 130, units = "mm", dpi = 300)
 

@@ -4,6 +4,8 @@ library(future.apply)
 source("2_set_params.R")
 source("code/aux_functions.R")
 
+# -------------------------------------------------------------------------
+
 # Create folders to save results:
 dir.create("sims", showWarnings = FALSE)
 dir.create(file.path("sims", "SSB"), showWarnings = FALSE)
@@ -215,15 +217,11 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
                   F_track[f,y,q,d] <- f_mid
                   predC_track[f,y,q,d] = C_est
                   F_d_mat[f,] <- f_mid * sel_f
-                }
+                } # cond catch > 0
               } # fleet loop
               # --- Convergence check ---
               max_delta <- max(abs(F_d_mat - F_d_mat_prev))
-              if (max_delta < tol_outer) {
-                converged  <- TRUE
-                outer_used <- outer
-                break
-              }
+              if (max_delta < tol_outer) break
             } # outer loop
             
             # Warning if not converged

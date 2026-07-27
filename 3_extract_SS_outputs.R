@@ -90,13 +90,19 @@ for(s in seq_along(stock_vec)) {
       select(as.character(save_ss_input$bin_mids)) %>% as.matrix
     
     # Get catch per fleet portion annual:
-    tmp_dat = mymod$catch %>% filter(Yr %in% (mymod$endyr-last_yrs+1):(mymod$endyr)) %>%
+    catch_df = bind_rows(mymod$catch,
+                         catch_list[[stock_name]] %>% filter(Yr > mymod$endyr))
+    tmp_dat = catch_df %>% filter(Yr %in% flt_prop_yrs) %>%
       group_by(Fleet, Yr) %>% summarise(Obs = sum(Obs), .groups = "drop") %>% 
-      group_by(Fleet) %>% summarise(Obs = mean(Obs)) %>% pull(Obs)
+      group_by(Fleet) %>% summarise(Obs = mean(Obs)) 
+    # Make sure all fleets are included:
+    tmp_dat = left_join(data.frame(Fleet = 1:mymod$nfishfleets), tmp_dat, by = "Fleet") %>% 
+      mutate(Obs = if_else(is.na(Obs), 0, Obs)) %>% arrange(Fleet)
+    tmp_vec = tmp_dat %>% pull(Obs)
     # Status quo annual catch:
-    save_ss_input$ann_catch_sq = sum(tmp_dat)
+    save_ss_input$ann_catch_sq = sum(tmp_vec)
     # Proportion by fleet:
-    save_ss_input$catch_flt_prop = tmp_dat/sum(tmp_dat)
+    save_ss_input$catch_flt_prop = tmp_vec/sum(tmp_vec)
     
     # Get catch per season per fleet portion:
     catch_flt_seas_prop = mymod$catch %>% filter(Yr %in% seas_prop_yrs) %>%
@@ -158,21 +164,6 @@ for(s in seq_along(stock_vec)) {
     # -------------------------------------------------------------------------
     # Derive quantities used in the closure simulation:
     
-    # Extract quantities last day of last model year:
-    # Derive numbers at age to start projection
-    # Use mid-values from season 4 in last years of model period and then apply mortality 
-    # to get N-at-age at the end of the year (i.e., start of next year)
-    Nmat = mymod$natage %>% filter(`Beg/Mid` == "M", Yr == mymod$endyr, Seas == 4) %>% 
-      arrange(Morph) %>% select(as.character(save_ss_input$ages)) %>% as.matrix
-    Mmat = mymod$endgrowth %>% select(Seas, Morph, int_Age, M) %>% 
-      filter(Seas == 4) %>% pivot_wider(values_from = "M", names_from = "int_Age") %>% 
-      arrange(Morph) %>% select(as.character(save_ss_input$ages)) %>% as.matrix
-    Fmat = mymod$fatage %>% filter(Yr %in% mymod$endyr, Seas == 4) %>% group_by(Morph, Yr) %>%
-      summarise_at(as.character(save_ss_input$ages), sum) %>% ungroup() %>% arrange(Morph) %>%
-      select(as.character(save_ss_input$ages)) %>% as.matrix
-    N_init = Nmat*exp(-(Mmat + Fmat)/8) # half of quarter
-    save_ss_input$N_init = N_init
-      
     # Mean length at age per morph:
     # Make them grow half a quarter
     Lmat = mymod$endgrowth %>% select(Seas, Morph, int_Age, Len_Mid) %>% 

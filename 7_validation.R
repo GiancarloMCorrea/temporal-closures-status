@@ -16,7 +16,10 @@ scen_df = readRDS(file.path("inputs", "scen_df.rds"))
 SSB_SS = readRDS(file.path("SS_proj", "SS_bio_proj.rds")) 
 
 # Subset only model configs run:
-SSB_SS = SSB_SS %>% filter(model %in% mod_config)
+if(!is.null(mod_config)) SSB_SS = SSB_SS %>% filter(model %in% mod_config)
+
+# Remove years <= 2024:
+SSB_SS = SSB_SS %>% filter(Yr > lst_c_yr)
 
 # Add Year column from 1 to n_projection_years:
 SSB_SS = SSB_SS %>% group_by(stock) %>% mutate(minYr = min(Yr, na.rm = TRUE)) %>% ungroup() %>%
@@ -54,6 +57,10 @@ this_stock = "BET"
 # SS Forecast catch:
 ForeCatch_SS = readRDS(file.path("SS_proj", "SS_catch_proj.rds")) %>% filter(stock == this_stock) %>%
   mutate(Seas = as.integer(Seas), Fleet = as.integer(Fleet))
+
+# Remove years <= 2024:
+ForeCatch_SS = ForeCatch_SS %>% filter(Yr > lst_c_yr)
+
 # Add Year column from 1 to n_projection_years:
 ForeCatch_SS = ForeCatch_SS %>% mutate(minYr = min(Yr, na.rm = TRUE)) %>% ungroup() %>%
   mutate(Year = Yr - minYr + 1)

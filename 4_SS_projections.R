@@ -56,8 +56,11 @@ for(s in seq_along(stock_vec)) {
     mydata = SS_readdat(file = file.path(file.path("SS_proj", stock_name, basename(all_mods[m])), data_file), 
                         verbose = FALSE)
     
-    # Forecast years:
-    fore_yrs = (mydata$endyr + 1):(mydata$endyr + n_yrs)
+    # Forecast years: in two parts: with catch data and projections
+    fore_yrs_1 = (mydata$endyr + 1):lst_c_yr
+    fore_yrs_2 = (lst_c_yr+1):(lst_c_yr + n_yrs)
+    fore_yrs = c(fore_yrs_1, fore_yrs_2)
+    n_fore_yrs = length(fore_yrs)
     
     # Read ctl:
     myctl = SS_readctl(file = file.path(file.path("SS_proj", stock_name, basename(all_mods[m])),
@@ -86,7 +89,7 @@ for(s in seq_along(stock_vec)) {
     
     # Change forecast:
     myfore = SS_readforecast(file.path("SS_proj", stock_name, basename(all_mods[m]), "forecast.ss"), verbose = FALSE)
-    myfore$Nforecastyrs = n_yrs # number of forecast years
+    myfore$Nforecastyrs = n_fore_yrs # number of forecast years
     myfore$Fcast_years[1:4] = c(mydata$endyr, mydata$endyr, mydata$endyr, mydata$endyr) # IMPORTANT: note that last year selex pattern is used
     myfore$fcast_rec_option = 1 # apply rec scalar
     myfore$fcast_rec_val = round(save_ss_input$rec_factor, digits = 4) # rec scalar
@@ -94,6 +97,10 @@ for(s in seq_along(stock_vec)) {
     myfore$InputBasis = 2
     
     # Create projection catch data frame
+    # First, create forecast df with data
+    fore_df_1 = catch_list[[stock_name]] %>% filter(Yr > mydata$endyr) %>% select(-SE) %>%
+      rename(Catch = Obs) %>% as.data.frame
+    # Create second part forecast df:
     catch_per_fleet = save_ss_input$catch_flt_prop * ann_catch
     catch_flt_seas = sweep(save_ss_input$catch_flt_seas_prop, 2, catch_per_fleet, `*`)
     colnames(catch_flt_seas) = 1:save_ss_input$n_fleets
@@ -101,8 +108,9 @@ for(s in seq_along(stock_vec)) {
     catch_long = as.data.frame(as.table(catch_flt_seas), stringsAsFactors = FALSE) %>% 
       rename(Seas = Var1, Fleet = Var2, Catch = Freq)
     # Repeat data.frame for every projection year:
-    myfore$ForeCatch = crossing(Yr = fore_yrs, catch_long) %>%
+    fore_df_2 = crossing(Yr = fore_yrs_2, catch_long) %>%
       arrange(Yr, Fleet, Seas) %>% as.data.frame
+    myfore$ForeCatch = rbind(fore_df_1, fore_df_2)
     # Save it:
     SS_writeforecast(mylist = myfore, dir = file.path("SS_proj", stock_name, basename(all_mods[m])), file = "forecast.ss", 
                      overwrite = TRUE, verbose = FALSE)
@@ -116,6 +124,24 @@ for(s in seq_along(stock_vec)) {
     mymod = SS_output(dir = file.path("SS_proj", stock_name, basename(all_mods[m])), verbose = FALSE, printstats = FALSE)
     df_bio[[m]] = mymod$timeseries %>% filter(Yr %in% fore_yrs) %>% select(Yr, Seas, SpawnBio, Recruit_0) %>%
       mutate(model = basename(all_mods[m]))
+    
+    # Now find Numbers at age for end of 2024, which will be initial value in daily model:
+    
+    # Use mid-values from season 4 in last years of model period and then apply mortality 
+    # to get N-at-age at the end of the year (i.e., start of next year)
+    Nmat = mymod$natage %>% filter(`Beg/Mid` == "M", Yr == lst_c_yr, Seas == 4) %>% 
+      arrange(Morph) %>% select(as.character(save_ss_input$ages)) %>% as.matrix
+    Mmat = mymod$endgrowth %>% select(Seas, Morph, int_Age, M) %>% 
+      filter(Seas == 4) %>% pivot_wider(values_from = "M", names_from = "int_Age") %>% 
+      arrange(Morph) %>% select(as.character(save_ss_input$ages)) %>% as.matrix
+    Fmat = mymod$fatage %>% filter(Yr == lst_c_yr, Seas == 4) %>% group_by(Morph, Yr) %>%
+      summarise_at(as.character(save_ss_input$ages), sum) %>% ungroup() %>% arrange(Morph) %>%
+      select(as.character(save_ss_input$ages)) %>% as.matrix
+    N_init = Nmat*exp(-(Mmat + Fmat)/8) # half of quarter
+    save_ss_input$N_init = N_init
+    
+    # Save ss input again:
+    save(save_ss_input, file = file.path("inputs", stock_name, save_ss_input$mod_name, "input.RData"))
     
     # Progress indicator:
     cat(stock_name, "Model", save_ss_input$mod_name, "(", m, "out of", length(all_mods), ") done.", "\n")
