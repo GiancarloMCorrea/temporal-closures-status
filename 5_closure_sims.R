@@ -10,6 +10,7 @@ source("code/aux_functions.R")
 dir.create("sims", showWarnings = FALSE)
 dir.create(file.path("sims", "SSB"), showWarnings = FALSE)
 dir.create(file.path("sims", "R"), showWarnings = FALSE)
+dir.create(file.path("sims", "TotB"), showWarnings = FALSE)
 dir.create(file.path("sims", "F"), showWarnings = FALSE)
 dir.create(file.path("sims", "FAA"), showWarnings = FALSE)
 dir.create(file.path("sims", "inputC"), showWarnings = FALSE)
@@ -59,6 +60,7 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
   # Create objects to save results:
   save_SSB = list()
   save_R = list()
+  save_TotB = list()
   save_F = list()
   save_FAA = list()
   save_inputC = list()
@@ -278,19 +280,16 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
     }) -> results_m # with
   
     # -------------------------------------------------------------------------
-    # Extract SSB at every time step:
+    # Extract SSB at first day of every quarter:
     
     # Create array :
-    SSB_track = array(NA, dim = c(n_yrs, n_qtrs, n_days_qtr),
+    SSB_track = array(NA, dim = c(n_yrs, n_qtrs),
                       dimnames = list(1:n_yrs, 
-                                      1:n_qtrs,
-                                      1:n_days_qtr) )
+                                      1:n_qtrs) )
     
     for(y in 1:n_yrs) {
       for(q in 1:n_qtrs) {
-        for(d in 1:n_days_qtr) {
-          SSB_track[y,q,d] = sum(results_m$N_track[y,q,d,] * save_ss_input$fec_at_age[d, ]) 
-        }
+          SSB_track[y,q] = sum(results_m$N_track[y,q,1,] * save_ss_input$fec_at_age[1, ]) 
       }
     }
     
@@ -304,6 +303,22 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
     for(y in 1:n_yrs) {
       for(q in 1:n_qtrs) {
         R_track[y,q] = results_m$N_track[y,q,1,1] # first age, first day of every quarter
+      }
+    }
+    
+    # Extract TotB every day:
+    
+    # Create array :
+    TotB_track = array(NA, dim = c(n_yrs, n_qtrs, n_days_qtr),
+                      dimnames = list(1:n_yrs, 
+                                      1:n_qtrs,
+                                      1:n_days_qtr) )
+    
+    for(y in 1:n_yrs) {
+      for(q in 1:n_qtrs) {
+        for(d in 1:n_days_qtr) {
+          TotB_track[y,q,d] = sum(results_m$N_track[y,q,d,] * save_ss_input$wt_at_age[d, ]) 
+        }
       }
     }
     
@@ -342,7 +357,7 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
     SSB_df = as.data.frame(as.table(SSB_track), stringsAsFactors = FALSE) %>% 
       mutate(across(where(is.character), as.integer),
              Freq = round(Freq, digits = 0)) # to save some storage space
-    colnames(SSB_df) = c("Year", "Quarter", "Day", "Value")
+    colnames(SSB_df) = c("Year", "Quarter", "Value")
     save_SSB[[m]] = SSB_df %>% mutate(scen = i_scen, model = save_ss_input$mod_name)
     
     # R format:
@@ -351,6 +366,13 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
              Freq = round(Freq, digits = 0)) # to save some storage space
     colnames(R_df) = c("Year", "Quarter", "Value")
     save_R[[m]] = R_df %>% mutate(scen = i_scen, model = save_ss_input$mod_name) 
+    
+    # TotB format:
+    TotB_df = as.data.frame(as.table(TotB_track), stringsAsFactors = FALSE) %>% 
+      mutate(across(where(is.character), as.integer),
+             Freq = round(Freq, digits = 0)) # to save some storage space
+    colnames(TotB_df) = c("Year", "Quarter", "Day", "Value")
+    save_TotB[[m]] = TotB_df %>% mutate(scen = i_scen, model = save_ss_input$mod_name)
     
     # F format:
     F_df = as.data.frame(as.table(results_m$F_track), stringsAsFactors = FALSE) %>% 
@@ -404,6 +426,7 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
   # Merge output df:
   save_SSB = bind_rows(save_SSB)
   save_R = bind_rows(save_R)
+  save_TotB = bind_rows(save_TotB)
   save_F = bind_rows(save_F)
   save_FAA = bind_rows(save_FAA)
   save_inputC = bind_rows(save_inputC)
@@ -413,6 +436,7 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
   # Save outputs
   saveRDS(save_SSB, file = file.path("sims", "SSB", paste0("sim_", i_scen, ".RDS")), compress = "xz")
   saveRDS(save_R, file = file.path("sims", "R", paste0("sim_", i_scen, ".RDS")), compress = "xz")
+  saveRDS(save_TotB, file = file.path("sims", "TotB", paste0("sim_", i_scen, ".RDS")), compress = "xz")
   saveRDS(save_F, file = file.path("sims", "F", paste0("sim_", i_scen, ".RDS")), compress = "xz")
   saveRDS(save_FAA, file = file.path("sims", "FAA", paste0("sim_", i_scen, ".RDS")), compress = "xz")
   saveRDS(save_inputC, file = file.path("sims", "inputC", paste0("sim_", i_scen, ".RDS")), compress = "xz")

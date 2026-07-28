@@ -95,7 +95,8 @@ table(subdat$FishMode)
 table(subdat$Eff1Type)
 table(subdat$Eff1Type, subdat$FishMode)
 
-# Filter only FADs:
+# -------------------------------------------------------------------------
+# Filter only FADs (No. Sets):
 faddat = subdat %>% filter(FishMode == "FAD")
 table(faddat$Eff1Type)
 table(faddat$Eff2Type)
@@ -128,7 +129,7 @@ p3 = ggplot(data = agg_dat, aes(x = factor(YearC), y = Eff, fill = factor(Quarte
         axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1),
         strip.background = element_blank()) +
   facet_wrap(~ FlagName, scales = "free_y")
-ggsave(filename = file.path("figures", "explore_effort1.png"), plot = p3, 
+ggsave(filename = file.path("figures", "explore_fad_abs_eff1.png"), plot = p3, 
        width = 170, height = 130, units = "mm", dpi = 300)
 
 # Plot:
@@ -145,8 +146,171 @@ p4 = ggplot(data = agg_dat, aes(x = factor(YearC), y = Eff, fill = factor(Quarte
         axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1),
         strip.background = element_blank()) +
   facet_wrap(~ FlagName, scales = "free_y")
-ggsave(filename = file.path("figures", "explore_effort2.png"), plot = p4, 
+ggsave(filename = file.path("figures", "explore_fad_rel_eff1.png"), plot = p4, 
        width = 170, height = 130, units = "mm", dpi = 300)
+
+# -------------------------------------------------------------------------
+# Filter only FADs (Fish hours):
+faddat = subdat %>% filter(FishMode == "FAD")
+table(faddat$Eff1Type)
+table(faddat$Eff2Type)
+
+# Filter only No. Sets effort:
+eff1_dat = faddat %>% filter(Eff1Type == "FISH.HOUR") %>% 
+  select(FlagName, YearC, Quarter, Eff1) %>% rename(Eff = Eff1)
+eff2_dat = faddat %>% filter(Eff2Type == "FISH.HOUR") %>% 
+  select(FlagName, YearC, Quarter, Eff2) %>% rename(Eff = Eff2)
+# Merge:
+eff_dat = rbind(eff1_dat, eff2_dat)
+# Aggregate over Year, Quarter:
+agg_dat = eff_dat %>% group_by(FlagName, YearC, Quarter) %>% 
+  summarise(Eff = sum(Eff), .groups = "drop")
+# Fix EUSpain data (it seems there is an scale error):
+agg_dat = agg_dat %>% mutate(Eff = if_else(FlagName == "EU-España" & YearC %in% 2022, Eff/1000, Eff))
+# Add TOTAL effort type:
+total_dat = agg_dat %>% group_by(YearC, Quarter) %>% 
+  summarise(Eff = sum(Eff), .groups = "drop") %>% mutate(FlagName = "Total", .before = "YearC")
+# Add to previous df:
+agg_dat = rbind(agg_dat, total_dat)
+
+# Plot:
+p5 = ggplot(data = agg_dat, aes(x = factor(YearC), y = Eff, fill = factor(Quarter))) +
+  geom_bar(position="stack", stat="identity") +
+  scale_fill_brewer(palette = "Set1") +
+  xlab(NULL) + ylab("Effort (Fishing hours FAD)") +
+  guides(fill = guide_legend(title = "Season:")) +
+  theme(legend.position = "bottom",
+        axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1),
+        strip.background = element_blank()) +
+  facet_wrap(~ FlagName, scales = "free_y")
+ggsave(filename = file.path("figures", "explore_fad_abs_eff2.png"), plot = p5, 
+       width = 170, height = 130, units = "mm", dpi = 300)
+
+# Plot:
+p6 = ggplot(data = agg_dat, aes(x = factor(YearC), y = Eff, fill = factor(Quarter))) +
+  geom_col(position = "fill") +
+  scale_fill_brewer(palette = "Set1") +
+  xlab(NULL) + ylab("Effort (Fishing hours FAD %)") +
+  scale_y_continuous(
+    labels = scales::label_percent(),
+    expand = c(0, 0)
+  )+
+  guides(fill = guide_legend(title = "Season:")) +
+  theme(legend.position = "bottom",
+        axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1),
+        strip.background = element_blank()) +
+  facet_wrap(~ FlagName, scales = "free_y")
+ggsave(filename = file.path("figures", "explore_fad_rel_eff2.png"), plot = p6, 
+       width = 170, height = 130, units = "mm", dpi = 300)
+
+# -------------------------------------------------------------------------
+# Filter only FSCs (NO.SETS):
+fscdat = subdat %>% filter(FishMode == "FSC")
+table(fscdat$Eff1Type)
+table(fscdat$Eff2Type)
+
+# Filter only No. Sets effort:
+eff1_dat = fscdat %>% filter(Eff1Type == "NO.SETS") %>% 
+  select(FlagName, YearC, Quarter, Eff1) %>% rename(Eff = Eff1)
+eff2_dat = fscdat %>% filter(Eff2Type == "NO.SETS") %>% 
+  select(FlagName, YearC, Quarter, Eff2) %>% rename(Eff = Eff2)
+# Merge:
+eff_dat = rbind(eff1_dat, eff2_dat)
+# Aggregate over Year, Quarter:
+agg_dat = eff_dat %>% group_by(FlagName, YearC, Quarter) %>% 
+  summarise(Eff = sum(Eff), .groups = "drop")
+# Fix Belize data (it seems there is an scale error):
+agg_dat = agg_dat %>% mutate(Eff = if_else(FlagName == "Belize" & YearC %in% 2020:2022, Eff/1000, Eff))
+# Add TOTAL effort type:
+total_dat = agg_dat %>% group_by(YearC, Quarter) %>% 
+  summarise(Eff = sum(Eff), .groups = "drop") %>% mutate(FlagName = "Total", .before = "YearC")
+# Add to previous df:
+agg_dat = rbind(agg_dat, total_dat)
+
+# Plot:
+p7 = ggplot(data = agg_dat, aes(x = factor(YearC), y = Eff, fill = factor(Quarter))) +
+  geom_bar(position="stack", stat="identity") +
+  scale_fill_brewer(palette = "Set1") +
+  xlab(NULL) + ylab("Effort (Number of FSC sets)") +
+  guides(fill = guide_legend(title = "Season:")) +
+  theme(legend.position = "bottom",
+        axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1),
+        strip.background = element_blank()) +
+  facet_wrap(~ FlagName, scales = "free_y")
+ggsave(filename = file.path("figures", "explore_fsc_abs_eff1.png"), plot = p7, 
+       width = 170, height = 130, units = "mm", dpi = 300)
+
+# Plot:
+p8 = ggplot(data = agg_dat, aes(x = factor(YearC), y = Eff, fill = factor(Quarter))) +
+  geom_col(position = "fill") +
+  scale_fill_brewer(palette = "Set1") +
+  xlab(NULL) + ylab("Effort (Number of FSC sets %)") +
+  scale_y_continuous(
+    labels = scales::label_percent(),
+    expand = c(0, 0)
+  )+
+  guides(fill = guide_legend(title = "Season:")) +
+  theme(legend.position = "bottom",
+        axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1),
+        strip.background = element_blank()) +
+  facet_wrap(~ FlagName, scales = "free_y")
+ggsave(filename = file.path("figures", "explore_fsc_rel_eff1.png"), plot = p8, 
+       width = 170, height = 130, units = "mm", dpi = 300)
+
+# -------------------------------------------------------------------------
+# Filter only FSCs (NO.SETS):
+fscdat = subdat %>% filter(FishMode == "FSC")
+table(fscdat$Eff1Type)
+table(fscdat$Eff2Type)
+
+# Filter only No. Sets effort:
+eff1_dat = fscdat %>% filter(Eff1Type == "FISH.HOUR") %>% 
+  select(FlagName, YearC, Quarter, Eff1) %>% rename(Eff = Eff1)
+eff2_dat = fscdat %>% filter(Eff2Type == "FISH.HOUR") %>% 
+  select(FlagName, YearC, Quarter, Eff2) %>% rename(Eff = Eff2)
+# Merge:
+eff_dat = rbind(eff1_dat, eff2_dat)
+# Aggregate over Year, Quarter:
+agg_dat = eff_dat %>% group_by(FlagName, YearC, Quarter) %>% 
+  summarise(Eff = sum(Eff), .groups = "drop")
+# Fix EUSpain data (it seems there is an scale error):
+agg_dat = agg_dat %>% mutate(Eff = if_else(FlagName == "EU-España" & YearC %in% 2022, Eff/1000, Eff))
+# Add TOTAL effort type:
+total_dat = agg_dat %>% group_by(YearC, Quarter) %>% 
+  summarise(Eff = sum(Eff), .groups = "drop") %>% mutate(FlagName = "Total", .before = "YearC")
+# Add to previous df:
+agg_dat = rbind(agg_dat, total_dat)
+
+# Plot:
+p9 = ggplot(data = agg_dat, aes(x = factor(YearC), y = Eff, fill = factor(Quarter))) +
+  geom_bar(position="stack", stat="identity") +
+  scale_fill_brewer(palette = "Set1") +
+  xlab(NULL) + ylab("Effort (Fishing hours FSC)") +
+  guides(fill = guide_legend(title = "Season:")) +
+  theme(legend.position = "bottom",
+        axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1),
+        strip.background = element_blank()) +
+  facet_wrap(~ FlagName, scales = "free_y")
+ggsave(filename = file.path("figures", "explore_fsc_abs_eff2.png"), plot = p9, 
+       width = 170, height = 130, units = "mm", dpi = 300)
+
+# Plot:
+p10 = ggplot(data = agg_dat, aes(x = factor(YearC), y = Eff, fill = factor(Quarter))) +
+  geom_col(position = "fill") +
+  scale_fill_brewer(palette = "Set1") +
+  xlab(NULL) + ylab("Effort (Fishing hours FSC %)") +
+  scale_y_continuous(
+    labels = scales::label_percent(),
+    expand = c(0, 0)
+  )+
+  guides(fill = guide_legend(title = "Season:")) +
+  theme(legend.position = "bottom",
+        axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1),
+        strip.background = element_blank()) +
+  facet_wrap(~ FlagName, scales = "free_y")
+ggsave(filename = file.path("figures", "explore_fsc_rel_eff2.png"), plot = p10, 
+       width = 170, height = 130, units = "mm", dpi = 300)
+
 
 # # Filter only FSC:
 # fscdat = subdat %>% filter(FishMode == "FSC")

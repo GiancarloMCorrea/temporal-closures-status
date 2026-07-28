@@ -3,9 +3,9 @@ library(dplyr)
 
 # Define simulation parameters:
 
-flt_prop_yrs = 2024 # years to get catch-per-fleet prop in projection and status-quo annual catch, 
-# considering 2024 and before
-seas_prop_yrs = 2019 # years to calculate seasonal prop of fleet-specific annual catch, make sure all stocks have these years
+flt_prop_yrs = 2024 # years to get catch-per-fleet and season prop in projection and status-quo annual catch
+fad_prop_yrs = 2019 # years to calculate seasonal prop of fleet-specific annual catch
+# only applies to FAD (PSLS) fleets 
 n_yrs = 10 # number of projection years after 2024: 2025, 2026, 2027, ... 
 n_days_yr = 364 # number of days in a year for the simulation
 n_qtrs = 4 # number of quarters (or whatever) in a year
@@ -21,7 +21,7 @@ vec_mod = c('BET' = '2025/grid',
             'YFT' = 'update/grid')
 # TAC vector for projections:
 tac_vec = c('BET' = 73000, # this is TAC
-            'SKJ' = 170000, # this is recommendation. the value should be 220,000, but it crashes the stock when recruitment is not rescaled
+            'SKJ' = 150000, # this is recommendation. the value should be 220,000, but it crashes the stock when recruitment is not rescaled
             'YFT' = 125000) # this is recommendation
 
 

@@ -105,12 +105,31 @@ for(s in seq_along(stock_vec)) {
     save_ss_input$catch_flt_prop = tmp_vec/sum(tmp_vec)
     
     # Get catch per season per fleet portion:
-    catch_flt_seas_prop = mymod$catch %>% filter(Yr %in% seas_prop_yrs) %>%
-      group_by(Fleet, Seas) %>% summarise(Obs = mean(Obs), .groups = "drop") %>% 
+    tmp_dat = catch_df %>% filter(Yr %in% flt_prop_yrs) %>%
+      group_by(Fleet, Seas) %>% summarise(Obs = mean(Obs), .groups = "drop")
+    tmp_dat = left_join(expand_grid(Fleet = 1:mymod$nfishfleets, Seas = 1:mymod$nseasons), tmp_dat, by = c("Fleet", "Seas")) %>% 
+      mutate(Obs = if_else(is.na(Obs), 0, Obs)) %>% arrange(Fleet)
+    catch_flt_seas_prop = tmp_dat %>% 
       pivot_wider(values_from = "Obs", names_from = "Fleet") %>% 
       arrange(Seas) %>% select(as.character(1:save_ss_input$n_fleets)) %>% as.matrix
     catch_flt_seas_prop = sweep(catch_flt_seas_prop, 2, colSums(catch_flt_seas_prop), FUN = "/")
     catch_flt_seas_prop[is.nan(catch_flt_seas_prop)] = 0
+    
+    # Now replace seasonal prop for FAD fleets only:
+    tmp_dat2 = catch_df %>% filter(Yr %in% fad_prop_yrs) %>%
+      group_by(Fleet, Seas) %>% summarise(Obs = mean(Obs), .groups = "drop")
+    tmp_dat2 = left_join(expand_grid(Fleet = 1:mymod$nfishfleets, Seas = 1:mymod$nseasons), tmp_dat2, by = c("Fleet", "Seas")) %>% 
+      mutate(Obs = if_else(is.na(Obs), 0, Obs)) %>% arrange(Fleet)
+    fad_seas_prop = tmp_dat2 %>% 
+      pivot_wider(values_from = "Obs", names_from = "Fleet") %>% 
+      arrange(Seas) %>% select(as.character(1:save_ss_input$n_fleets)) %>% as.matrix
+    fad_seas_prop = sweep(fad_seas_prop, 2, colSums(fad_seas_prop), FUN = "/")
+    fad_seas_prop[is.nan(fad_seas_prop)] = 0
+    flt_col_pos = which(fleet_cat[[stock_name]] %in% "PSLS")
+    # Now replace:
+    catch_flt_seas_prop[,flt_col_pos] = fad_seas_prop[,flt_col_pos]
+    
+    # Save seasonal catch prop:
     save_ss_input$catch_flt_seas_prop = catch_flt_seas_prop
     
     # -------------------------------------------------------------------------
