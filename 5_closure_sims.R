@@ -306,7 +306,7 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
       }
     }
     
-    # Extract TotB every day:
+    # Extract TotB total biomass every day:
     
     # Create array :
     TotB_track = array(NA, dim = c(n_yrs, n_qtrs, n_days_qtr),

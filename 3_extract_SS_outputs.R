@@ -6,6 +6,7 @@ require(dplyr)
 require(r4ss)
 require(tidyr)
 source("code/aux_functions.R")
+source("code/read_catch_data.R")
 source("2_set_params.R") # Read simulation parameters
 
 mod_info = list()

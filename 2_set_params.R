@@ -1,6 +1,3 @@
-library(readxl)
-library(dplyr)
-
 # Define simulation parameters:
 
 flt_prop_yrs = 2024 # years to get catch-per-fleet and season prop in projection and status-quo annual catch
@@ -60,22 +57,7 @@ fleet_cat = list("BET" = c(rep("PS", times = 2),
 
 # -------------------------------------------------------------------------
 # Select model config to run per stock (NULL if all configs will be run):
-mod_config = c("BET" = "M0.32_h0.8_PS",
-               "YFT" = "22_ref_case_midM_h08",
-               "SKJ" = "noBuoy_50thGrowth_h0.8")
-# mod_config = NULL
-
-# -------------------------------------------------------------------------
-# Read catch data for last years (from last assessment year to 2024)
-# Data sent by Ai Kimoto on 27/07/2026
-lst_c_yr = 2024 # last year with catch data in Excel sent by Ai
-catch_list = list()
-catch_list[["BET"]] = read_excel("data/TT_catch_helpGiancarlo_2026July.xlsx", 
-                       range = "C37:G4092") %>% filter(year <= lst_c_yr) %>% # make sure <= 2024
-                       `colnames<-`(c("Yr", "Seas", "Fleet", "Obs", "SE"))
-catch_list[["YFT"]] = read_excel("data/TT_catch_helpGiancarlo_2026July.xlsx", 
-                       range = "J37:N3818") %>% filter(year <= lst_c_yr) %>% # make sure <= 2024
-                      `colnames<-`(c("Yr", "Seas", "Fleet", "Obs", "SE"))
-catch_list[["SKJ"]] = read_excel("data/TT_catch_helpGiancarlo_2026July.xlsx", 
-                       range = "Q37:U1704") %>% filter(year <= lst_c_yr) %>% # make sure <= 2024
-                      `colnames<-`(c("Yr", "Seas", "Fleet", "Obs", "SE"))
+# mod_config = c("BET" = "M0.32_h0.8_PS",
+#                "YFT" = "22_ref_case_midM_h08",
+#                "SKJ" = "noBuoy_50thGrowth_h0.8")
+mod_config = NULL

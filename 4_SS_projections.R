@@ -3,6 +3,7 @@
 require(dplyr)
 require(r4ss)
 require(tidyr)
+source("code/read_catch_data.R")
 source("2_set_params.R") # Read simulation parameters
 options(max.print=1000000) # important for forecast file
 
