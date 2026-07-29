@@ -14,6 +14,11 @@ all_sims = list.files(file.path("sims", "R"), full.names = TRUE)
 merged_df = all_sims %>% map(readRDS) %>% list_rbind()
 saveRDS(merged_df, file = file.path("outputs", "R_merged.RDS"), compress = "xz")
 
+# Merge TotB:
+all_sims = list.files(file.path("sims", "TotB"), full.names = TRUE)
+merged_df = all_sims %>% map(readRDS) %>% list_rbind()
+saveRDS(merged_df, file = file.path("outputs", "TotB_merged.RDS"), compress = "xz")
+
 # Merge F:
 all_sims = list.files(file.path("sims", "F"), full.names = TRUE)
 merged_df = all_sims %>% map(readRDS) %>% list_rbind()
