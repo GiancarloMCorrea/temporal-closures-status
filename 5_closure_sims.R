@@ -11,7 +11,6 @@ dir.create("sims", showWarnings = FALSE)
 dir.create(file.path("sims", "SSB"), showWarnings = FALSE)
 dir.create(file.path("sims", "R"), showWarnings = FALSE)
 dir.create(file.path("sims", "TotB"), showWarnings = FALSE)
-dir.create(file.path("sims", "F"), showWarnings = FALSE)
 dir.create(file.path("sims", "FAA"), showWarnings = FALSE)
 dir.create(file.path("sims", "inputC"), showWarnings = FALSE)
 dir.create(file.path("sims", "predC"), showWarnings = FALSE)
@@ -61,7 +60,6 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
   save_SSB = list()
   save_R = list()
   save_TotB = list()
-  save_F = list()
   save_FAA = list()
   save_inputC = list()
   save_predC = list()
@@ -374,15 +372,6 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
     colnames(TotB_df) = c("Year", "Quarter", "Day", "Value")
     save_TotB[[m]] = TotB_df %>% mutate(scen = i_scen, model = save_ss_input$mod_name)
     
-    # F format:
-    F_df = as.data.frame(as.table(results_m$F_track), stringsAsFactors = FALSE) %>% 
-      mutate(across(where(is.character), as.integer)) 
-    colnames(F_df) = c("Fleet", "Year", "Quarter", "Day", "Value")
-    # Aggregate over fleets:
-    F_df = F_df %>% group_by(Year, Quarter, Day) %>% summarise(Value = round(sum(Value), digits = 8), 
-                                                               .groups = "drop")
-    save_F[[m]] = F_df %>% mutate(scen = i_scen, model = save_ss_input$mod_name) 
-    
     # FAA format:
     FAA_df = as.data.frame(as.table(results_m$FAA_track), stringsAsFactors = FALSE) %>% 
       mutate(across(where(is.character), as.integer)) 
@@ -411,7 +400,7 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
     # Add fleet grouping:
     predC_df$Fleet_Gr = fleet_cat[[stock_name]][ predC_df$Fleet ]
     # Aggregate:
-    predC_df = predC_df %>% group_by(Fleet_Gr, Year, Quarter, Day) %>% summarise(Value = sum(Value), .groups = "drop")
+    predC_df = predC_df %>% group_by(Fleet_Gr, Year, Quarter) %>% summarise(Value = sum(Value), .groups = "drop")
     # to save some storage:
     predC_df = predC_df %>% mutate(Value = round(Value, digits = 1)) 
     save_predC[[m]] = predC_df %>% mutate(scen = i_scen, model = save_ss_input$mod_name)
@@ -427,7 +416,6 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
   save_SSB = bind_rows(save_SSB)
   save_R = bind_rows(save_R)
   save_TotB = bind_rows(save_TotB)
-  save_F = bind_rows(save_F)
   save_FAA = bind_rows(save_FAA)
   save_inputC = bind_rows(save_inputC)
   save_predC = bind_rows(save_predC)
@@ -437,7 +425,6 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
   saveRDS(save_SSB, file = file.path("sims", "SSB", paste0("sim_", i_scen, ".RDS")), compress = "xz")
   saveRDS(save_R, file = file.path("sims", "R", paste0("sim_", i_scen, ".RDS")), compress = "xz")
   saveRDS(save_TotB, file = file.path("sims", "TotB", paste0("sim_", i_scen, ".RDS")), compress = "xz")
-  saveRDS(save_F, file = file.path("sims", "F", paste0("sim_", i_scen, ".RDS")), compress = "xz")
   saveRDS(save_FAA, file = file.path("sims", "FAA", paste0("sim_", i_scen, ".RDS")), compress = "xz")
   saveRDS(save_inputC, file = file.path("sims", "inputC", paste0("sim_", i_scen, ".RDS")), compress = "xz")
   saveRDS(save_predC, file = file.path("sims", "predC", paste0("sim_", i_scen, ".RDS")), compress = "xz")

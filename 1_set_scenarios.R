@@ -20,7 +20,7 @@ scen_df1 = expand.grid(stock = stock_vec, ann_catch = ann_catch_vec, closed_flt 
 
 # -------------------------------------------------------------------------
 # Second, define closure scenarios:
-closed_flt_vec = c("All", "PSLS", "BB", "LL") # fleet closed
+closed_flt_vec = c("All", "PSLS", "LL") # fleet closed
 closed_qtr_vec = 1:4 # quarter closed
 closed_str_day_vec = 1 # start day closure
 closed_end_day_vec = c(35, 60, 85) # end day closure
