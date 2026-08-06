@@ -1,7 +1,10 @@
+rm(list = ls())
+
 require(dplyr)
 require(tidyr)
 require(ggplot2)
 require(ggh4x)
+require(r4ss)
 require(gridExtra)
 dir_output = "outputs"
 set_theme(theme_bw())
@@ -132,7 +135,7 @@ plot_df2 = plot_df %>% filter(closed_flt %in% c("All"),
                               closed_qtr %in% c(1))
 # Merge:
 plot_df3 = rbind(plot_df1, plot_df2)
-plot_df3 = plot_df3 %>% mutate(closed_flt = if_else(closed_flt == "All", "Closure (60 days, 100% reallocation)", "No closure"))
+plot_df3 = plot_df3 %>% mutate(closed_flt = if_else(closed_flt == "All", "All fleets closed (60 days, 100% reallocation)", "No closure"))
 
 p1 = ggplot(data = plot_df3, aes(x = Time, y = Value*1e-03)) +
   annotate(
@@ -142,6 +145,7 @@ p1 = ggplot(data = plot_df3, aes(x = Time, y = Value*1e-03)) +
     fill = "grey70", alpha = 0.3
   ) +
   geom_line(aes(color = factor(closed_flt))) +
+  scale_color_brewer(palette = "Set1") +
   annotate(
     "segment",
     x = 60, y = 1423,
@@ -150,15 +154,140 @@ p1 = ggplot(data = plot_df3, aes(x = Time, y = Value*1e-03)) +
     linewidth = 0.5,
     arrow = arrow(
       length = unit(0.2, "cm"),
-      ends = "both",
       type = "closed"
     )
   ) +
   annotate("text", label = "Biomass gain \ndue to closure", x = 65, y = 1432, hjust = 0) +
+  annotate("text", label = "Closed \nperiod", x = 30, y = 1400, size = 3) +
   guides(color = guide_legend(title = NULL)) +
-  xlab("Day of the year") + ylab("SSB (x1000 tonnes)") +
+  xlab("Day of the year") + ylab("Total biomass (x1000 tonnes)") +
   coord_cartesian(expand = c(1, 0, 1, 0)) +
   theme(legend.position = "bottom",
         strip.background = element_blank()) 
 ggsave(filename = file.path("figures", "ex_totB_closure.png"), plot = p1, 
        width = 120, height = 100, units = "mm", dpi = 300)
+
+
+# -------------------------------------------------------------------------
+# Make Gantt diagram projections
+
+diag_df = data.frame(Stock = c(rep("BET", times = 3), rep("SKJ", times = 3), rep("YFT", times = 3)),
+                     Type = rep(c("End of assessment", "Projections in SS3 (observed annual catches)",
+                                  "Projections in SS3 and DM (constant annual catch)"), times = 3),
+                     start  = as.Date(c(
+                       "2018-01-01", "2024-01-01", "2025-01-01",
+                       "2018-01-01", "2021-01-01", "2025-01-01",
+                       "2018-01-01", "2023-01-01", "2025-01-01"
+                     )),
+                     end = as.Date(c(
+                       "2023-12-31", "2024-12-31", "2034-12-31",
+                       "2020-12-31", "2024-12-31", "2034-12-31",
+                       "2022-12-31", "2024-12-31", "2034-12-31"
+                     )))
+
+diag_df$Stock = factor(diag_df$Stock, levels = c("YFT", "SKJ", "BET"))
+diag_df$Type = factor(diag_df$Type, levels = unique(diag_df$Type))
+
+p1 = ggplot(diag_df) +
+  geom_segment(
+    aes(x = start, xend = end, y = Stock, yend = Stock, colour = Type
+    ), linewidth = 10
+  ) +
+  scale_x_date(date_breaks = "1 year",
+               date_labels = "%Y") +
+  scale_color_brewer(palette = "Dark2") +
+  labs(x = NULL, y = NULL, colour = "Period:") +
+  coord_cartesian(expand = c(1, 0, 1, 0)) +
+  theme_bw() +
+  theme(legend.position = "bottom",
+        panel.grid.minor.x = element_blank()) +
+  guides(colour = guide_legend(nrow = 3, override.aes = list(linewidth = 5))) 
+ggsave(filename = file.path("figures", "ex_proj_diag.png"), plot = p1, 
+       width = 170, height = 120, units = "mm", dpi = 300)
+
+# -------------------------------------------------------------------------
+# Make BET fleet tables:
+
+mydat = SS_readdat(file = "SS_proj/BET/M0.26_h0.7_BAI/data.ss", verbose = FALSE)
+mytab = data.frame(Fleet = mydat$fleetinfo %>% filter(type == 1) %>% pull(fleetname),
+                   Fleet_Group = fleet_cat[["BET"]] )
+mytab = mytab %>% mutate(Description = c("Purse-seine fishery from 1964 to 1985",
+                                         "Purse-seine fishery from 1986 to 1990",
+                                         "Purse-seine fishery targeting free-schools from 1991",
+                                         "Purse-seine fishery operating on FADs from 1991",
+                                         "Ghana purse-seine or baitboat fisheries operating on FADs",
+                                         "Baitboat fishery South Dakar",
+                                         "Baitboat fishery North Dakar from 1962 to 1980",
+                                         "Baitboat fishery North Dakar from 1981",
+                                         "Baitboat fishery North Azores",
+                                         "Japan longline fishery North",
+                                         "Japan longline fishery Tropical",
+                                         "Japan longline fishery South",
+                                         "Chinese Taipei longline fishery North",
+                                         "Chinese Taipei longline fishery Tropical",
+                                         "Chinese Taipei longline fishery South",
+                                         "RR West Atlantic USA, Canada, UK Sta Helena",
+                                         "Purse-seine fishery West Atlantic (USA, Venezuela)",
+                                         "Other longline fishery North",
+                                         "Other longline fishery Tropical",
+                                         "Other longline fishery South",
+                                         "Brazil handline fishery",
+                                         "Other fisheries"),
+                         .after = "Fleet")
+colnames(mytab) = c("SS3 Fleet", "Description", "Fleet Group")
+tab_txt = knitr::kable(mytab,
+                       align = c("c", "c", "c"),)
+writeLines(tab_txt, "tables/fleet_table_bet.txt")
+
+# -------------------------------------------------------------------------
+# Make SKJ fleet tables:
+
+mydat = SS_readdat(file = "SS_proj/SKJ/noBuoy_25thGrowth_h0.7/data.ss_new", verbose = FALSE)
+mytab = data.frame(Fleet = mydat$fleetinfo %>% filter(type == 1) %>% pull(fleetname),
+                   Fleet_Group = fleet_cat[["SKJ"]] )
+mytab = mytab %>% mutate(Description = c("Purse-seine fishery from 1964 to 1985",
+                                         "Purse-seine fishery from 1986 to 1990",
+                                         "Purse-seine fishery targeting free-schools from 1991",
+                                         "Purse-seine fishery operating on FADs from 1991",
+                                         "Ghana purse-seine or baitboat fisheries operating on FADs",
+                                         "Baitboat fishery South Dakar",
+                                         "Baitboat fishery North Dakar from 1962 to 1980",
+                                         "Baitboat fishery North Dakar from 1981",
+                                         "Baitboat fishery North Azores",
+                                         "Longline fishery"),
+                         .after = "Fleet")
+colnames(mytab) = c("SS3 Fleet", "Description", "Fleet Group")
+tab_txt = knitr::kable(mytab,
+                       align = c("c", "c", "c"),)
+writeLines(tab_txt, "tables/fleet_table_skj.txt")
+
+# -------------------------------------------------------------------------
+# Make YFT fleet tables:
+
+mydat = SS_readdat(file = "SS_proj/YFT/22_ref_case_highM_h07/_data_YFT_2024.dat", verbose = FALSE)
+mytab = data.frame(Fleet = mydat$fleetinfo %>% filter(type == 1) %>% pull(fleetname),
+                   Fleet_Group = fleet_cat[["YFT"]] )
+mytab = mytab %>% mutate(Description = c("Purse-seine fishery from 1964 to 1985",
+                                         "Purse-seine fishery from 1986 to 1990",
+                                         "Purse-seine fishery targeting free-schools from 1991",
+                                         "Purse-seine fishery operating on FADs from 1991",
+                                         "Ghana purse-seine or baitboat fisheries operating on FADs",
+                                         "Baitboat fishery South Dakar",
+                                         "Baitboat fishery North Dakar from 1962 to 1980",
+                                         "Baitboat fishery North Dakar from 1981",
+                                         "Baitboat fishery North Azores",
+                                         "Japan longline fishery North",
+                                         "Japan longline fishery Tropical",
+                                         "Japan longline fishery South",
+                                         "Other longline fishery North",
+                                         "Other longline fishery Tropical",
+                                         "Other longline fishery South",
+                                         "Brazil handline fishery",
+                                         "RR West Atlantic USA, Canada, UK Sta Helena",
+                                         "Purse-seine fishery West Atlantic (USA, Venezuela)",
+                                         "Other fisheries"),
+                         .after = "Fleet")
+colnames(mytab) = c("SS3 Fleet", "Description", "Fleet Group")
+tab_txt = knitr::kable(mytab,
+                       align = c("c", "c", "c"),)
+writeLines(tab_txt, "tables/fleet_table_yft.txt")

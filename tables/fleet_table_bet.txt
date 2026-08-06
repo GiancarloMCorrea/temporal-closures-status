@@ -1,0 +1,24 @@
+|       SS3 Fleet       |                        Description                        | Fleet Group |
+|:---------------------:|:---------------------------------------------------------:|:-----------:|
+|       1_PS_6485       |           Purse-seine fishery from 1964 to 1985           |     PS      |
+|       2_PS_8690       |           Purse-seine fishery from 1986 to 1990           |     PS      |
+|     3_PS_FSC_9123     |   Purse-seine fishery targeting free-schools from 1991    |    PSFS     |
+|     4_PS_FAD_9123     |      Purse-seine fishery operating on FADs from 1991      |    PSLS     |
+|     5_BBPS_Ghana      | Ghana purse-seine or baitboat fisheries operating on FADs |    PSLS     |
+|   6_BB_South_Dakar    |               Baitboat fishery South Dakar                |     BB      |
+| 7_BB_North_Dakar_6280 |      Baitboat fishery North Dakar from 1962 to 1980       |     BB      |
+| 8_BB_North_Dakar_8123 |          Baitboat fishery North Dakar from 1981           |     BB      |
+|   9_BB_North_Azores   |               Baitboat fishery North Azores               |     BB      |
+|     10_LL_Japan_N     |               Japan longline fishery North                |     LL      |
+|    11_LL_Japan_TRO    |              Japan longline fishery Tropical              |     LL      |
+|     12_LL_Japan_S     |               Japan longline fishery South                |     LL      |
+|      13_LL_CTP_N      |           Chinese Taipei longline fishery North           |     LL      |
+|     14_LL_CTP_TRO     |         Chinese Taipei longline fishery Tropical          |     LL      |
+|      15_LL_CTP_S      |           Chinese Taipei longline fishery South           |     LL      |
+|      16_RR_West       |        RR West Atlantic USA, Canada, UK Sta Helena        |     OTH     |
+|      17_PS_West       |    Purse-seine fishery West Atlantic (USA, Venezuela)     |     OTH     |
+|     18_LL_Other_N     |               Other longline fishery North                |     LL      |
+|    19_LL_Other_TRO    |              Other longline fishery Tropical              |     LL      |
+|     20_LL_Other_S     |               Other longline fishery South                |     LL      |
+|       21_HL_BRA       |                  Brazil handline fishery                  |     OTH     |
+|        22_OTH         |                      Other fisheries                      |     OTH     |
