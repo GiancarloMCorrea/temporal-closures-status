@@ -173,7 +173,7 @@ c1 = ggplot(data = plot_df4, aes(x = x_var, y = y_var, fill = perc_diff)) +
         axis.text.x = element_text(angle = 90, hjust = 1, size = 9),
         axis.text.y = element_text(size = 9)) +
   facet_grid2(closed_qtr ~ stock) 
-ggsave(filename = file.path("figures", "SSB_aferC_perc.png"), plot = c1, 
+ggsave(filename = file.path("figures", "TotB_aferC_perc.png"), plot = c1, 
        width = 170, height = 170, units = "mm", dpi = 300)
 
 
@@ -393,3 +393,76 @@ p6 = ggplot(data = plot_df4 %>% filter(type == "SSB_MSY"), aes(x = x_var, y = y_
 ggsave(filename = file.path("figures", "SSBMSY_perc.png"), plot = p6, 
        width = 170, height = 170, units = "mm", dpi = 300)
 
+
+# -------------------------------------------------------------------------
+# Annual catch changes:
+
+Catch_df = readRDS(file.path(dir_output, "inputC_merged.RDS"))
+
+# Aggregate to get annual catches:
+Catch_df = Catch_df %>% group_by(Fleet_Gr, scen, model) %>%
+  summarise(Value = sum(Value), .groups = "drop")
+
+# Summarise over model configs:
+Catch_df = Catch_df %>% group_by(Fleet_Gr, scen) %>%
+  summarise(Value = mean(Value), .groups = "drop")
+
+# Add scenario information:
+plot_df = Catch_df %>% left_join(scen_df, by = "scen")
+
+# First, make data frame for None and All closure:
+# Create data frame for "None" fishery closed:
+plot_df1 = plot_df %>% filter(closed_flt == "None") %>% 
+  group_by(scen, stock, ann_catch) %>% 
+  summarise(Value = sum(Value), .groups = "drop")
+# Create data frame for "All" fishery closed:
+plot_df2 = plot_df %>% filter(closed_flt == "All") %>% 
+  group_by(scen, stock, ann_catch, closed_qtr, closed_end_day, catch_dist_prop, catch_dist_type) %>% 
+  summarise(Value = sum(Value), .groups = "drop")
+# Attach no closure values to closure data.frame:
+plot_df3 = left_join(plot_df2, plot_df1 %>% select(stock, ann_catch, Value) %>% rename(Value_open = Value),
+                     by = c("stock", "ann_catch"))
+# Calculate % increase due to closure with respect to no closure scenario:
+plot_df3 = plot_df3 %>% mutate(perc_diff = ((Value - Value_open)/Value_open)*100)
+# Replace Inf or NaN with NA (this should not happen)
+plot_df3 = plot_df3 %>% mutate(perc_diff = if_else(is.nan(perc_diff)|is.infinite(perc_diff), NA, perc_diff))
+# Add closure type:
+plot_df3 = plot_df3 %>% mutate(closed_flt = "All")
+
+# Second, make data frame for fleet-specific closures:
+# Create data frame for "None" fishery closed:
+plot_df4 = plot_df %>% filter(closed_flt == "None")
+# Create data frame for "All" fishery closed:
+plot_df5 = plot_df %>% filter(closed_flt == Fleet_Gr)
+# Attach no closure values to closure data.frame:
+plot_df6 = left_join(plot_df5, plot_df4 %>% select(Fleet_Gr, stock, ann_catch, Value) %>% rename(Value_open = Value),
+                     by = c("Fleet_Gr", "stock", "ann_catch"))
+# Calculate % increase due to closure with respect to no closure scenario:
+plot_df6 = plot_df6 %>% mutate(perc_diff = ((Value - Value_open)/Value_open)*100)
+# Replace Inf or NaN with NA (this should not happen)
+plot_df6 = plot_df6 %>% mutate(perc_diff = if_else(is.nan(perc_diff)|is.infinite(perc_diff), NA, perc_diff))
+
+# Now merge both data frames:
+plot_merged = bind_rows(plot_df3, plot_df6)
+# Format df:
+plot_merged = format_df(plot_merged)
+# Plot type tile
+plot_merged = plot_merged %>%
+  mutate(x_var = interaction(closed_flt, sep = " | "),
+         y_var = interaction(closed_end_day, catch_dist_prop, sep = " | "))
+
+
+p7 = ggplot(data = plot_merged, aes(x = x_var, y = y_var, fill = perc_diff)) +
+  geom_tile() +
+  geom_text(aes(label = sprintf("%.1f", perc_diff)),
+            size = 3,
+            colour = "white") +
+  scale_fill_viridis_c(name = "% Annual Catch difference") +
+  xlab("Closed fleet") + ylab("Number of closed days | % catch redistribution") +
+  theme_minimal() +
+  theme(legend.position = "bottom",
+        axis.text.x = element_text(angle = 90, hjust = 1, size = 9),
+        axis.text.y = element_text(size = 9)) +
+  facet_grid2(closed_qtr ~ stock) 
+ggsave(filename = file.path("figures", "AnnCatch_perc.png"), plot = p7, 
+       width = 170, height = 170, units = "mm", dpi = 300)
