@@ -209,7 +209,7 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
                   for (iter in 1:60) {
                     f_mid <- (f_lo + f_hi) / 2
                     F_d_f <- f_mid * sel_f
-                    Z_d <- F_d_f + F_d_other + M_d[q,]
+                    Z_d <- F_d_f + F_d_other + M_d[d,]
                     C_est <- sum((F_d_f / Z_d) * N_curr * (1 - exp(-Z_d)) * wt_f)
                     if (C_est < target_catch) f_lo <- f_mid else f_hi <- f_mid
                     if(f_hi - f_lo < 1e-9) break # tolerance
@@ -236,7 +236,7 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
             FAA_track[y,q,d,] = track_faa
             
             # Calculate n-at-age for next step:
-            next_n = N_track[y,q,d,]*exp(-( track_faa + M_d[q,] ))
+            next_n = N_track[y,q,d,]*exp(-( track_faa + M_d[d,] ))
             if(d == n_days_qtr){  # if last day of quarter
               plus_n = next_n[n_sages] + next_n[n_sages-1] # calculate plus group
               next_n = next_n[-c(n_sages-1, n_sages)] # remove last two ages

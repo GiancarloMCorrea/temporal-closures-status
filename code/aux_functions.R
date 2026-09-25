@@ -51,6 +51,61 @@ richards_growth <- function(# Initial mean length at age
 
 # -------------------------------------------------------------------------
 
+lorenzen_M <- function(Ave_Size, L_inf, VBK, all_ages, 
+                       natM_type, natM_M1, natM_ages) {
+  
+  if(natM_type == 2) {
+    
+    ref_age = natM_ages
+    pos_ref = which(all_ages == natM_ages) # natM_ages should be integer
+    L_ref = Ave_Size[pos_ref]
+    L_M1 = natM_M1/log(L_ref/(L_ref + L_inf*(exp(VBK) - 1)))
+    out_M = log(Ave_Size/(Ave_Size + L_inf*(exp(VBK) - 1))) * L_M1
+    
+  }
+  
+  if(natM_type == 6) {
+    
+    out_M = numeric(length(all_ages))
+    natM_amin = natM_ages[1]
+    natM_amax = natM_ages[2]
+    
+    # To match the SS3 style, we need to calculate M by groups: .00, .25, .50, .75
+    round_ages = floor(all_ages)
+    group_ages = all_ages %% 1
+    unique_group = unique(group_ages)
+    
+    for(a in seq_along(unique_group)) {
+    
+      pos_sub_ages = which(group_ages == unique_group[a])
+      sub_ages = round_ages[pos_sub_ages]
+      pos_amin = which(sub_ages == natM_amin)
+      pos_amax = which(sub_ages == natM_amax)
+  
+      Loren_temp2 <- L_inf * (exp(VBK) - 1)
+      Loren_M1 <- natM_M1                   # target average M over the age range
+      
+      lr <- function(L) log(L / (L + Loren_temp2))
+      L <- Ave_Size[pos_sub_ages]               # mean size at age, this season
+      
+      ## Scaler that makes mean M over natM_amin..natM_amax equal Loren_M1.
+      ## Note: the numerator uses the UNCAPPED natM_amax, matching the C++.
+      denom <- sum(lr(L[pos_amin:pos_amax]))
+      Loren_temp <- (Loren_M1 * (natM_amax - natM_amin + 1)) / denom
+      
+      ## M at age 0..nages. lr() is negative and Loren_temp is negative, so M > 0.
+      out_M[pos_sub_ages] <- lr(L) * Loren_temp
+    
+    } # loop age groups
+    
+  }
+  
+  return(out_M)
+  
+}
+
+# -------------------------------------------------------------------------
+
 construct_phi_matrix <- function(lengths, mLAA, SDatA) {
   
   Lminp <- min(lengths)

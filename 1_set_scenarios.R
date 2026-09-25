@@ -24,7 +24,7 @@ closed_flt_vec = c("All", "PSLS", "LL") # fleet closed
 closed_qtr_vec = 1:4 # quarter closed
 closed_str_day_vec = 1 # start day closure
 closed_end_day_vec = c(35, 60, 85) # end day closure
-catch_dist_prop_vec = c(0, 0.5, 1) # proportion of 'closed' catch redistributed among open days
+catch_dist_prop_vec = c(0, 0.5, 1) # proportion of 'closed' catch or F redistributed among open days
 catch_dist_type_vec = c("year") # type of redistribution of 'closed' catch: quarter or year
 scen_df2 = expand.grid(stock = stock_vec, ann_catch = ann_catch_vec, closed_flt = closed_flt_vec,
                        closed_qtr = closed_qtr_vec, closed_str_day = closed_str_day_vec,

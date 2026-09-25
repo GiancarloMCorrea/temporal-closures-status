@@ -5,6 +5,7 @@ require(dplyr)
 require(ggplot2)
 source("2_set_params.R")
 source("code/read_catch_data.R")
+source("code/aux_functions.R")
 set_theme(theme_bw())
 # Where outputs are saved:
 dir_output = "outputs"

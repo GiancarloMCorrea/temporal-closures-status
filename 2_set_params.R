@@ -19,7 +19,7 @@ vec_mod = c('BET' = '2025/grid',
 # TAC vector for projections:
 tac_vec = c('BET' = 73000, # this is TAC
             'SKJ' = 150000, # this is recommendation. the value should be 220,000, but it crashes the stock when recruitment is not rescaled
-            'YFT' = 125000) # this is recommendation
+            'YFT' = 110000) # this is recommendation
 
 
 # -------------------------------------------------------------------------

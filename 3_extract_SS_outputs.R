@@ -39,6 +39,10 @@ for(s in seq_along(stock_vec)) {
     mydat = SS_readdat(file = file.path(all_mods[m], 
                                         if(stock_name == "YFT") "_data_YFT_2024.dat" else "data.ss"), 
                        verbose = FALSE)
+    myctl = SS_readctl(file = file.path(all_mods[m], 
+                                        if(stock_name == "YFT") "_control_YFT_2024.ctl" else "control.ss"), 
+                       datlist = mydat,
+                       verbose = FALSE)
     
     # Object to save inputs:
     save_ss_input = list()
@@ -60,6 +64,10 @@ for(s in seq_along(stock_vec)) {
     # ATL tropicals do, check!
     save_ss_input$CV_1 = mymod$parameters["CV_young_Fem_GP_1", "Value"]
     save_ss_input$CV_A = mymod$parameters["CV_old_Fem_GP_1", "Value"]
+    # Natural mortality (for daily M modelling):
+    save_ss_input$M_par = mymod$parameters[grep(pattern = "NatM_", x = mymod$parameters$Label), "Value"]
+    save_ss_input$M_type = myctl$natM_type
+    save_ss_input$M_ages = if(save_ss_input$M_type == 6) c(myctl$Lorenzen_minage, myctl$Lorenzen_maxage) else myctl$Lorenzen_refage
     # Biology:
     save_ss_input$bin_breaks = mymod$biology$Len_lo
     save_ss_input$bin_mids = mymod$biology$Len_mean
@@ -167,7 +175,7 @@ for(s in seq_along(stock_vec)) {
       }
     }
     
-    # M at age:
+    # M at age (only used if daily M not modelled):
     Matage = array(NA, dim = c(N_seas, N_morph, N_ages))
     for(i in 1:N_seas) {
       for(j in 1:N_morph) {
@@ -220,10 +228,8 @@ for(s in seq_along(stock_vec)) {
                                     paste0("A", save_ss_input$all_new_ages)) )
     SD_track = L_track
     
-    # Construct matrix to track M (same for every day within quarter):
-    M_track = array(NA, dim = c(n_qtrs, save_ss_input$n_sages),
-                    dimnames = list(paste0("Q", 1:n_qtrs),  
-                                    paste0("A", save_ss_input$all_new_ages)) )
+    # Construct matrix to track M (daily):
+    M_track = L_track
 
     # -------------------------------------------------------------------------
     # L dynamics:
@@ -255,21 +261,38 @@ for(s in seq_along(stock_vec)) {
       
     }
     
+    # # -------------------------------------------------------------------------
+    # # M dynamics (quarterly from SS3):
+    # # Note that this changes by quarter (not sure why)
+    # for(k in 1:(length(save_ss_input$all_new_ages) - 1)) {
+    #   this_age = save_ss_input$all_new_ages[k]
+    #   age_M = mymod$endgrowth %>% filter(Real_Age == this_age) %>% arrange(Seas)
+    #   if(this_age == 0) { # M is constant for age == 0
+    #     M_track[,k] = age_M %>% slice(1) %>% pull(M)
+    #   } else {
+    #     if(this_age <= mydat$Nages) M_track[,k] = age_M %>% pull(M)
+    #     else M_track[,k] = age_M %>% slice(1) %>% pull(M) # same for older ages > plusgroup
+    #   }
+    # }
+    # # Last M value will be the same as previous value:
+    # M_track[,ncol(M_track)] = M_track[,(ncol(M_track) - 1)] # TODO: improve M value for plus group
+    # 
+    
     # -------------------------------------------------------------------------
-    # M dynamics:
-    # Note that this changes by quarter (not sure why)
-    for(k in 1:(length(save_ss_input$all_new_ages) - 1)) {
-      this_age = save_ss_input$all_new_ages[k]
-      age_M = mymod$endgrowth %>% filter(Real_Age == this_age) %>% arrange(Seas)
-      if(this_age == 0) { # M is constant for age == 0
-        M_track[,k] = age_M %>% slice(1) %>% pull(M)
-      } else {
-        if(this_age <= mydat$Nages) M_track[,k] = age_M %>% pull(M)
-        else M_track[,k] = age_M %>% slice(1) %>% pull(M) # same for older ages > plusgroup
-      }
+    # M dynamics (daily):
+    for(d in 1:n_days_qtr) { 
+      M_track[d, ] = lorenzen_M(Ave_Size = L_track[d, ], 
+                                L_inf = save_ss_input$Linf, 
+                                VBK = save_ss_input$K, 
+                                natM_type = save_ss_input$M_type,
+                                all_ages = save_ss_input$all_new_ages, 
+                                natM_M1 = save_ss_input$M_par, 
+                                natM_ages = save_ss_input$M_ages # IMPORTANT: should always be integers
+                                )
     }
     # Last M value will be the same as previous value:
     M_track[,ncol(M_track)] = M_track[,(ncol(M_track) - 1)] # TODO: improve M value for plus group
+
     
     # -------------------------------------------------------------------------
     # SD dynamics:

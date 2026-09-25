@@ -10,6 +10,100 @@ set_theme(theme_bw())
 lst_c_yr = 2024
 
 # -------------------------------------------------------------------------
+# Explore SS F patterns for PSLS fleets:
+
+fdat = readRDS(file.path("SS_proj", "SS_Fval_proj.rds"))
+# Select desired fleets: PSLS and PSLSBB_Ghana, fleets 4 and 5 for all stocks:
+fdat = fdat %>% filter(Fleet %in% 4:5, Yr %in% 2017:2024) %>%
+  mutate(Seas = as.character(Seas), Fleet = as.character(Fleet))
+# # Calculate annual F:
+# ann_fdat = fdat %>% group_by(Yr, Fleet, model, stock) %>% 
+#   summarise(Fval = sum(Fval), .groups = "drop") %>%
+#   mutate(Seas = "Annual", .after = "Yr")
+# Merge with seasonal df:
+fdat = fdat %>% 
+  mutate(Fval = Fval*0.25, # because SS3 report seasonal F in annual scale
+         Seas = factor(Seas, levels = c("1", "2", "3", "4"),
+                       labels = c("Seas 1", "Seas 2", "Seas 3", "Seas 4")),
+         Fleet = factor(Fleet, levels = c("4", "5"),
+                        labels = c("PS_FAD", "BBPS_Ghana")))
+
+
+p1 = ggplot(fdat, aes(x = factor(Yr), y = Fval)) +
+  # seasonal points
+  geom_point(
+    aes(colour = Seas),
+    position = position_dodge(width = 0.6),
+    size = 0.7,
+    alpha = 0.3
+  ) +
+  # seasonal distributions
+  geom_boxplot(
+    aes(fill = Seas),
+    position = position_dodge(width = 0.6),
+    width = 0.5,
+    alpha = 0.6,
+    outlier.shape = NA
+  ) +
+  facet_grid2(
+    Fleet ~ stock,
+    scales = "free_y",
+    independent = "y"
+  ) +
+  scale_colour_brewer(palette = "Set1", guide = "none") +
+  scale_fill_brewer(palette = "Set1", name = "Season") +
+  labs(
+    x = "Year",
+    y = "Seasonal fishing mortality"
+  ) +
+  theme_bw() +
+  theme(
+    legend.position = "bottom",
+    strip.background = element_blank(),
+    axis.text.x = element_text(angle = 90, vjust = 0.5),
+    panel.grid.minor = element_blank()
+  )
+ggsave(filename = file.path("figures", "explore_Fval.png"), plot = p1, 
+       width = 170, height = 130, units = "mm", dpi = 300)
+
+# Aggregated over seasons:
+ann_fdat = fdat %>% group_by(Yr, Fleet, model, stock) %>% 
+  summarise(Fval = sum(Fval)) 
+
+p2 = ggplot(ann_fdat, aes(x = factor(Yr), y = Fval)) +
+  # seasonal points
+  geom_point(
+    position = position_dodge(width = 0.6),
+    size = 1.3,
+    alpha = 0.5
+  ) +
+  # seasonal distributions
+  geom_boxplot(
+    position = position_dodge(width = 0.6),
+    width = 0.5,
+    alpha = 0.6,
+    outlier.shape = NA
+  ) +
+  facet_grid2(
+    Fleet ~ stock,
+    scales = "free_y",
+    independent = "y"
+  ) +
+  labs(
+    x = "Year",
+    y = "Annual fishing mortality"
+  ) +
+  theme_bw() +
+  theme(
+    legend.position = "bottom",
+    strip.background = element_blank(),
+    axis.text.x = element_text(angle = 90, vjust = 0.5),
+    panel.grid.minor = element_blank()
+  )
+ggsave(filename = file.path("figures", "explore_Fval_ann.png"), plot = p2, 
+       width = 170, height = 130, units = "mm", dpi = 300)
+
+# -------------------------------------------------------------------------
 # Explore catch per SS fleet:
 # IMPORTANT: SS_projections.R should be run before this
 

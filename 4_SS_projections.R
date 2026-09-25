@@ -15,6 +15,7 @@ ann_catch_type = "tac" # tac, msy, status-quo
 
 save_fore = NULL
 save_bio = NULL
+save_Fval = NULL
 # Loop over stocks:
 for(s in seq_along(stock_vec)) {
   
@@ -31,6 +32,7 @@ for(s in seq_along(stock_vec)) {
   
   # Loop over model configs:
   df_bio = list()
+  df_Fval = list()
   for(m in seq_along(all_mods)) {
     
     # Load SS inputs used in closure scenarios:
@@ -144,6 +146,12 @@ for(s in seq_along(stock_vec)) {
     # Save ss input again:
     save(save_ss_input, file = file.path("inputs", stock_name, save_ss_input$mod_name, "input.RData"))
     
+    # Get F pattern by fleet for exploratory analysis
+    df_Fval[[m]] = mymod$timeseries %>% filter(Yr >= 1990) %>% select(Yr, Seas, starts_with("F:_")) %>%
+      pivot_longer(cols = starts_with("F:_"), names_to = "Fleet", values_to = "Fval") %>%
+      mutate(Fleet = as.integer(gsub(pattern = "F:_", replacement = "", x = Fleet)),
+             model = basename(all_mods[m]))
+    
     # Progress indicator:
     cat(stock_name, "Model", save_ss_input$mod_name, "(", m, "out of", length(all_mods), ") done.", "\n")
     
@@ -159,9 +167,13 @@ for(s in seq_along(stock_vec)) {
   save_bio = rbind(save_bio,
                    bind_rows(df_bio) %>% mutate(stock = stock_name)
   )
+  save_Fval = rbind(save_Fval,
+                    bind_rows(df_Fval) %>% mutate(stock = stock_name)
+  )
   
 } # stock loop
 
 # Save it:
 saveRDS(save_fore, file = file.path("SS_proj", "SS_catch_proj.rds"))
 saveRDS(save_bio, file = file.path("SS_proj", "SS_bio_proj.rds"))
+saveRDS(save_Fval, file = file.path("SS_proj", "SS_Fval_proj.rds"))
