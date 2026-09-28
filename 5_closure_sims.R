@@ -1,40 +1,53 @@
 # Run simulations
 rm(list = ls())
 library(future.apply)
+library(dplyr)
 source("2_set_params.R")
 source("code/aux_functions.R")
 
 # -------------------------------------------------------------------------
+# IMPORTANT: READ THIS BEFORE RUNNING THIS SCRIPT
+# This script should be run in two steps: 
+# 1) open scenarios: use daily catch patterns --> produce F per fleet/time step 
+# 2) closure scenarios: use F per fleet/time step produced in step 1 and redistribute Fs based on scenario
+scen_group = "open" # 'open', 'closure'
+
+# -------------------------------------------------------------------------
 
 # Create folders to save results:
-dir.create("sims", showWarnings = FALSE)
-dir.create(file.path("sims", "SSB"), showWarnings = FALSE)
-dir.create(file.path("sims", "R"), showWarnings = FALSE)
-dir.create(file.path("sims", "TotB"), showWarnings = FALSE)
-dir.create(file.path("sims", "FAA"), showWarnings = FALSE)
-dir.create(file.path("sims", "inputC"), showWarnings = FALSE)
-dir.create(file.path("sims", "predC"), showWarnings = FALSE)
-dir.create(file.path("sims", "MSY"), showWarnings = FALSE)
+dir.create(file.path("sims", scen_group, "SSB"), showWarnings = FALSE, recursive = TRUE)
+dir.create(file.path("sims", scen_group, "R"), showWarnings = FALSE)
+dir.create(file.path("sims", scen_group, "TotB"), showWarnings = FALSE)
+dir.create(file.path("sims", scen_group, "F"), showWarnings = FALSE)
+dir.create(file.path("sims", scen_group, "inputC"), showWarnings = FALSE)
+dir.create(file.path("sims", scen_group, "predC"), showWarnings = FALSE)
+dir.create(file.path("sims", scen_group, "MSY"), showWarnings = FALSE)
 
 # Read model config info:
 mod_info = read.csv(file.path("inputs", "model_info.csv"))
 # Read scenarios df:
 scen_df = readRDS(file.path("inputs", "scen_df.rds"))
-# scen_df = scen_df %>% slice(1:3)
-# Number of cores:
-n_cores = 10
+# Subset scenarios:
+if(scen_group == "open") { 
+  sub_scen_df = scen_df %>% filter(closed_flt == "None") 
+  n_cores = 3 # parallel
+}
+if(scen_group == "closure") {
+  sub_scen_df = scen_df %>% filter(closed_flt != "None")
+  n_cores = 10 # depends on No. cores
+}
 
 # -------------------------------------------------------------------------
 # Start running simulation in parallel:
 
 future::plan(multisession, workers = n_cores)
-trash = future_lapply(1:nrow(scen_df), function(i_scen) {
+trash = future_lapply(sub_scen_df$scen, function(i_scen) {
 
   # Load libraries:
   require(dplyr)
   
   # Filter chosen scenario:
-  this_scen = scen_df[i_scen, ]
+  this_scen = sub_scen_df %>% filter(scen == i_scen)
   
   # Extract information:
   stock_name = this_scen$stock
@@ -56,11 +69,20 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
     these_mods = 1:n_mods
   }
   
+  # Read F results (from No closure) for this stock:
+  if(scen_group == "closure") {
+    open_res = readRDS(file.path("sims", "open", "F",
+      paste0("sim_",
+                   scen_df %>% filter(stock == stock_name, closed_flt == "None") %>% pull(scen),
+                   ".rds"
+    ) ) )
+  }
+  
   # Create objects to save results:
   save_SSB = list()
   save_R = list()
   save_TotB = list()
-  save_FAA = list()
+  save_F = list()
   save_inputC = list()
   save_predC = list()
   save_MSY = list()
@@ -69,70 +91,96 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
     this_mod = mod_info %>% filter(stock == stock_name, mod_i == m) %>% pull(mod_name)
     load(file.path("inputs", stock_name, this_mod, "input.RData"))
     
+    if(scen_group == "closure") {
+      # Subset open results:
+      open_res_mod = open_res %>% filter(model == this_mod)
+      array_F = xtabs(Value ~ Fleet + Year + Quarter + Day, data = open_res_mod)
+    }
+    
     # For testing:
     # list2env(save_ss_input, envir = .GlobalEnv)
     
     # Do processing
     with(save_ss_input, {
     
-      # Construct projected catch (tons) matrix: per fleet, quarter, day
-      # No need to do it year-specific since catch patterns will be the same over years
-      fleet_proj = array(NA, dim = c(n_fleets, n_qtrs, n_days_qtr),
-                         dimnames = list(1:n_fleets,
-                                         1:n_qtrs, 
-                                         1:n_days_qtr) )
       # Select starting annual catch:
       if(ann_catch_type == 'status-quo') ann_catch = ann_catch_sq
       if(ann_catch_type == 'msy') ann_catch = MSY
       if(ann_catch_type == 'tac') ann_catch = tac_vec[stock_name]
       if(ann_catch_type == 'tac-over') ann_catch = tac_vec[stock_name]*1.25 # increase in TAC
       
-      for(f in 1:n_fleets) {
-        # Calculate catch per quarter:
-        quarter_catch = ann_catch*catch_flt_prop[f]*catch_flt_seas_prop[,f] 
-        # Calculate catch per quarter per day
-        tmp_mat = matrix(NA, ncol = n_days_qtr, nrow = n_qtrs)
-        for(q in 1:n_qtrs) {
-          daily_catch = rep(quarter_catch[q]*(1/n_days_qtr), times = n_days_qtr)
-          
-          if(c_fleet == 'None') { # no closure
-            tmp_mat[q,] = daily_catch
-          } else { # some type of closure
-            
-            if(q == c_qtr) { # quarter closed
-              if(c_fleet == 'All' | c_fleet == fleet_cat[[stock_name]][f]) { # close all or any fleet
-                closed_days = c_days['start']:c_days['end']
-                open_days = (1:n_days_qtr)[-closed_days] # open days in quarter
-                n_open_days = length(open_days) 
-                closed_catch = sum(daily_catch[closed_days]) # aggregated
-                daily_catch[c_days['start']:c_days['end']] = 0 # zero catch for closed days
-              }
-              tmp_mat[q,] = daily_catch
-            } else {
-              tmp_mat[q,] = daily_catch
-            }
-            
-          } # some type closure cond
-        } # quarter loop
+      # Construct projected catch (tons) matrix: per fleet, quarter, day
+      # No need to do it year-specific since catch patterns will be the same over years
+      # Only used for No-closure scenarios
+      fleet_catch_proj = array(NA, dim = c(n_fleets, n_qtrs, n_days_qtr),
+                         dimnames = list(1:n_fleets,
+                                         1:n_qtrs, 
+                                         1:n_days_qtr) )
+      # For no-closure scenarios (catch based):
+      if(c_fleet == 'None') { # no closure
+        for(f in 1:n_fleets) {
+          quarter_catch = ann_catch*catch_flt_prop[f]*catch_flt_seas_prop[,f] 
+          for(q in 1:n_qtrs) {
         
-        # Redistribute closed catch:
-        if( (c_fleet == 'All' | c_fleet == fleet_cat[[stock_name]][f]) & c_dist_prop > 0)  {
-          # only do it when dist_prop is greater than 0
-          redist_catch = closed_catch * c_dist_prop # proportion of catch that will be redistributed
-          if(c_dist_type == 'quarter') tmp_mat[c_qtr, open_days] = tmp_mat[c_qtr, open_days] + redist_catch/n_open_days
-          if(c_dist_type == 'year') {
-              redist_daily_catch = redist_catch/(n_open_days + (n_qtrs - 1)*n_days_qtr)
-              for(q in 1:n_qtrs) {
-                if(q == c_qtr) tmp_mat[q, open_days] = tmp_mat[q, open_days] + redist_daily_catch
-                else tmp_mat[q, ] = tmp_mat[q, ] + redist_daily_catch
-              }
+              # Calculate catch per quarter:
+              daily_catch = rep(quarter_catch[q]*(1/n_days_qtr), times = n_days_qtr)
+              fleet_catch_proj[f,q,] = daily_catch
+              
           }
         }
+      }
+      
+      
+      # Construct projected F matrix
+      # Only used for Closure scenarios
+      fleet_F_proj = array(NA, dim = c(n_fleets, n_yrs, n_qtrs, n_days_qtr),
+                         dimnames = list(1:n_fleets,
+                                         1:n_yrs,
+                                         1:n_qtrs, 
+                                         1:n_days_qtr) )
+      # For closure scenarios (F based)
+      if(c_fleet != 'None') { # closure
         
-        # Save it:
-        fleet_proj[f,,] = tmp_mat
+        for(f in 1:n_fleets) {
+          for(y in 1:n_yrs) {
+            for(q in 1:n_qtrs) {
+              
+              # Fleet F and year and quarter:
+              daily_F = array_F[f,y,q,]
+              
+              if(q == c_qtr) { # quarter closed
+                if(c_fleet == 'All' | c_fleet == fleet_cat[[stock_name]][f]) { # close all or any fleet
+                  closed_days = c_days['start']:c_days['end']
+                  open_days = (1:n_days_qtr)[-closed_days] # open days in quarter
+                  n_open_days = length(open_days) 
+                  closed_F = sum(daily_F[closed_days]) # aggregated
+                  daily_F[c_days['start']:c_days['end']] = 0 # zero F for closed days
+                }
+                fleet_F_proj[f,y,q,] = daily_F
+              } else {
+                fleet_F_proj[f,y,q,] = daily_F
+              }
+                
+            } # quarter loop
+            
+            # Redistribute closed catch:
+            if( (c_fleet == 'All' | c_fleet == fleet_cat[[stock_name]][f]) & c_dist_prop > 0)  {
+              # only do it when dist_prop is greater than 0
+              redist_F = closed_F * c_dist_prop # proportion of catch that will be redistributed
+              if(c_dist_type == 'quarter') fleet_F_proj[f,y,c_qtr,open_days] = fleet_F_proj[f,y,c_qtr,open_days] + redist_F/n_open_days
+              if(c_dist_type == 'year') {
+                  redist_daily_F = redist_F/(n_open_days + (n_qtrs - 1)*n_days_qtr)
+                  for(q in 1:n_qtrs) {
+                    if(q == c_qtr) fleet_F_proj[f,y,q,open_days] = fleet_F_proj[f,y,q,open_days] + redist_daily_F
+                    else fleet_F_proj[f,y,q,open_days] = fleet_F_proj[f,y,q,open_days] + redist_daily_F
+                  }
+              }
+            } # redistribution conditional
+            
+          } # year loop
+        } # fleet loop
         
-      } # fleet loop
+      } # Closure conditional
       
       # -------------------------------------------------------------------------
     
@@ -194,42 +242,59 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
             
             # initialize daily F-at-age for all fleets to zero
             F_d_mat <- matrix(0, n_fleets, n_sages)
-            for (outer in 1:max_outer) { # a few outer passes for convergence across fleets
-              F_d_mat_prev <- F_d_mat   # snapshot BEFORE this pass updates anything
-              for (f in 1:n_fleets) {
-                sel_f <- sel_at_age[f,d,]
-                target_catch <- fleet_proj[f,q,d]
-                wt_f <- wt_at_age_flt[f,d,]
-                
-                if (target_catch > 0) {
-                  f_lo <- 0; f_hi <- 0.1
-                  # Z uses ALL fleets' current F-at-age + M
-                  totF <- colSums(F_d_mat)
-                  F_d_other <- totF - F_d_mat[f,]
-                  for (iter in 1:60) {
-                    f_mid <- (f_lo + f_hi) / 2
-                    F_d_f <- f_mid * sel_f
-                    Z_d <- F_d_f + F_d_other + M_d[d,]
-                    C_est <- sum((F_d_f / Z_d) * N_curr * (1 - exp(-Z_d)) * wt_f)
-                    if (C_est < target_catch) f_lo <- f_mid else f_hi <- f_mid
-                    if(f_hi - f_lo < 1e-9) break # tolerance
-                  }
-                  F_track[f,y,q,d] <- f_mid
-                  predC_track[f,y,q,d] = C_est
-                  F_d_mat[f,] <- f_mid * sel_f
-                } # cond catch > 0
-              } # fleet loop
-              # --- Convergence check ---
-              max_delta <- max(abs(F_d_mat - F_d_mat_prev))
-              if (max_delta < tol_outer) break
-            } # outer loop
             
-            # Warning if not converged
-            # if (!converged) {
-            #   warning(sprintf(
-            #     "y=%d q=%d d=%d: outer loop did NOT converge within %d passes (last max_delta=%.2e)",
-            #     y, q, d, max_outer, max_delta))
-            # }
+            # No closure scenarios: catch-based:
+            if(c_fleet == "None") {
+              
+              for (outer in 1:max_outer) { # a few outer passes for convergence across fleets
+                F_d_mat_prev <- F_d_mat   # snapshot BEFORE this pass updates anything
+                for (f in 1:n_fleets) {
+                  sel_f <- sel_at_age[f,d,]
+                  target_catch <- fleet_catch_proj[f,q,d]
+                  wt_f <- wt_at_age_flt[f,d,]
+                  if (target_catch > 0) {
+                    f_lo <- 0; f_hi <- 0.1
+                    # Z uses ALL fleets' current F-at-age + M
+                    totF <- colSums(F_d_mat)
+                    F_d_other <- totF - F_d_mat[f,]
+                    for (iter in 1:60) {
+                      f_mid <- (f_lo + f_hi) / 2
+                      F_d_f <- f_mid * sel_f
+                      Z_d <- F_d_f + F_d_other + M_d[d,]
+                      C_est <- sum((F_d_f / Z_d) * N_curr * (1 - exp(-Z_d)) * wt_f)
+                      if (C_est < target_catch) f_lo <- f_mid else f_hi <- f_mid
+                      if(f_hi - f_lo < 1e-9) break # tolerance
+                    }
+                    F_track[f,y,q,d] <- f_mid
+                    predC_track[f,y,q,d] = C_est
+                    F_d_mat[f,] <- f_mid * sel_f
+                  } # cond catch > 0
+                  
+                } # fleet loop
+                # --- Convergence check ---
+                max_delta <- max(abs(F_d_mat - F_d_mat_prev))
+                if (max_delta < tol_outer) break
+              } # outer loop
+              
+            } # cond No closure
+
+            # Closure scenarios: F-based:
+            if(c_fleet != "None") {
+              
+              F_d_all = colSums(fleet_F_proj[,y,q,d] * sel_at_age[,d,])
+              for (f in 1:n_fleets) {
+                wt_f <- wt_at_age_flt[f,d,]
+                sel_f <- sel_at_age[f,d,]
+                F_d_f <- fleet_F_proj[f,y,q,d] * sel_f
+                Z_d <- F_d_all + M_d[d,]
+                C_est <- sum((F_d_f / Z_d) * N_curr * (1 - exp(-Z_d)) * wt_f)
+                F_track[f,y,q,d] <- fleet_F_proj[f,y,q,d]
+                predC_track[f,y,q,d] = C_est
+                F_d_mat[f,] <- fleet_F_proj[f,y,q,d] * sel_f
+              }
+              
+            } # cond Closure
+            
             # FAA over fleets:
             track_faa = colSums(F_d_mat)
             # Save FAA:
@@ -269,9 +334,9 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
     
       # Return inside with:
       list(N_track = N_track,
-           F_track = F_track,
+           F_track = F_track, # fleet x years x quarters x days
            FAA_track = FAA_track,
-           fleet_proj = fleet_proj,
+           fleet_catch_proj = fleet_catch_proj,
            predC_track = predC_track
            )
       
@@ -372,17 +437,15 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
     colnames(TotB_df) = c("Year", "Quarter", "Day", "Value")
     save_TotB[[m]] = TotB_df %>% mutate(scen = i_scen, model = save_ss_input$mod_name)
     
-    # FAA format:
-    FAA_df = as.data.frame(as.table(results_m$FAA_track), stringsAsFactors = FALSE) %>% 
-      mutate(across(where(is.character), as.integer)) 
-    colnames(FAA_df) = c("Year", "Quarter", "Day", "Age", "Value")
-    # Aggregate over ages (find mean value):
-    FAA_df = FAA_df %>% group_by(Year, Quarter, Day) %>% summarise(Value = round(mean(Value), digits = 8), 
-                                                               .groups = "drop")
-    save_FAA[[m]] = FAA_df %>% mutate(scen = i_scen, model = save_ss_input$mod_name) 
+    # F format:
+    F_df = as.data.frame(as.table(results_m$F_track), stringsAsFactors = FALSE) %>% 
+       mutate(across(where(is.character), as.integer)) 
+    colnames(F_df) = c("Fleet", "Year", "Quarter", "Day", "Value")
+    save_F[[m]] = F_df %>% mutate(scen = i_scen, model = save_ss_input$mod_name) 
+    
     
     # input Catch format:
-    inputC_df = as.data.frame(as.table(results_m$fleet_proj), stringsAsFactors = FALSE) %>% 
+    inputC_df = as.data.frame(as.table(results_m$fleet_catch_proj), stringsAsFactors = FALSE) %>% 
       mutate(across(where(is.character), as.integer)) 
     colnames(inputC_df) = c("Fleet", "Quarter", "Day", "Value")
     # Add fleet grouping:
@@ -416,19 +479,19 @@ trash = future_lapply(1:nrow(scen_df), function(i_scen) {
   save_SSB = bind_rows(save_SSB)
   save_R = bind_rows(save_R)
   save_TotB = bind_rows(save_TotB)
-  save_FAA = bind_rows(save_FAA)
+  save_F = bind_rows(save_F)
   save_inputC = bind_rows(save_inputC)
   save_predC = bind_rows(save_predC)
   save_MSY = bind_rows(save_MSY)
   
   # Save outputs
-  saveRDS(save_SSB, file = file.path("sims", "SSB", paste0("sim_", i_scen, ".RDS")), compress = "xz")
-  saveRDS(save_R, file = file.path("sims", "R", paste0("sim_", i_scen, ".RDS")), compress = "xz")
-  saveRDS(save_TotB, file = file.path("sims", "TotB", paste0("sim_", i_scen, ".RDS")), compress = "xz")
-  saveRDS(save_FAA, file = file.path("sims", "FAA", paste0("sim_", i_scen, ".RDS")), compress = "xz")
-  saveRDS(save_inputC, file = file.path("sims", "inputC", paste0("sim_", i_scen, ".RDS")), compress = "xz")
-  saveRDS(save_predC, file = file.path("sims", "predC", paste0("sim_", i_scen, ".RDS")), compress = "xz")
-  saveRDS(save_MSY, file = file.path("sims", "MSY", paste0("sim_", i_scen, ".RDS")), compress = "xz")
+  saveRDS(save_SSB, file = file.path("sims", scen_group, "SSB", paste0("sim_", i_scen, ".RDS")), compress = "xz")
+  saveRDS(save_R, file = file.path("sims", scen_group, "R", paste0("sim_", i_scen, ".RDS")), compress = "xz")
+  saveRDS(save_TotB, file = file.path("sims", scen_group, "TotB", paste0("sim_", i_scen, ".RDS")), compress = "xz")
+  saveRDS(save_F, file = file.path("sims", scen_group, "F", paste0("sim_", i_scen, ".RDS")), compress = "xz")
+  saveRDS(save_inputC, file = file.path("sims", scen_group, "inputC", paste0("sim_", i_scen, ".RDS")), compress = "xz")
+  saveRDS(save_predC, file = file.path("sims", scen_group, "predC", paste0("sim_", i_scen, ".RDS")), compress = "xz")
+  saveRDS(save_MSY, file = file.path("sims", scen_group, "MSY", paste0("sim_", i_scen, ".RDS")), compress = "xz")
   
 } )# parallel loop over sims
 

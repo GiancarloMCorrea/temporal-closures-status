@@ -3,7 +3,7 @@
 flt_prop_yrs = 2024 # years to get catch-per-fleet and season prop in projection and status-quo annual catch
 fad_prop_yrs = 2019 # years to calculate seasonal prop of fleet-specific annual catch
 # only applies to FAD (PSLS) fleets 
-n_yrs = 10 # number of projection years after 2024: 2025, 2026, 2027, ... 
+n_yrs = 10 # number of projection years: 2025, 2026, 2027, ... 
 n_days_yr = 364 # number of days in a year for the simulation
 n_qtrs = 4 # number of quarters (or whatever) in a year
 n_days_qtr = n_days_yr/n_qtrs # should be integer
