@@ -50,7 +50,7 @@ rsconnect/
 .positai
 
 # Ignore sims folder:
-sims/
+sims/closure
 outputs/
 SS_proj/
 data/
