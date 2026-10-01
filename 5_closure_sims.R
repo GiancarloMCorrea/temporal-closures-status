@@ -10,7 +10,7 @@ source("code/aux_functions.R")
 # This script should be run in two steps: 
 # 1) open scenarios: use daily catch patterns --> produce F per fleet/time step 
 # 2) closure scenarios: use F per fleet/time step produced in step 1 and redistribute Fs based on scenario
-scen_group = "open" # 'open', 'closure'
+scen_group = "closure" # 'open', 'closure'
 
 # -------------------------------------------------------------------------
 
@@ -19,7 +19,6 @@ dir.create(file.path("sims", scen_group, "SSB"), showWarnings = FALSE, recursive
 dir.create(file.path("sims", scen_group, "R"), showWarnings = FALSE)
 dir.create(file.path("sims", scen_group, "TotB"), showWarnings = FALSE)
 dir.create(file.path("sims", scen_group, "F"), showWarnings = FALSE)
-dir.create(file.path("sims", scen_group, "inputC"), showWarnings = FALSE)
 dir.create(file.path("sims", scen_group, "predC"), showWarnings = FALSE)
 dir.create(file.path("sims", scen_group, "MSY"), showWarnings = FALSE)
 
@@ -34,7 +33,7 @@ if(scen_group == "open") {
 }
 if(scen_group == "closure") {
   sub_scen_df = scen_df %>% filter(closed_flt != "None")
-  n_cores = 10 # depends on No. cores
+  n_cores = 3 # depends on No. cores
 }
 
 # -------------------------------------------------------------------------
@@ -83,7 +82,6 @@ trash = future_lapply(sub_scen_df$scen, function(i_scen) {
   save_R = list()
   save_TotB = list()
   save_F = list()
-  save_inputC = list()
   save_predC = list()
   save_MSY = list()
   for(m in these_mods) {
@@ -199,7 +197,6 @@ trash = future_lapply(sub_scen_df$scen, function(i_scen) {
       SSB_start = sum(N_track[1,1,1,] * fec_at_age[1, ], na.rm = TRUE) # note that first age == NA
       # Calculate recruitment (rec quarter factor applied) and fill first day and first age in N_track:
       N_track[1,1,1,1] = rec_qtr[1] * rec_factor * BH_fun(R0, SSB0, h_par, SSB_start) # calculate quarter recruitment
-      
       
       # -------------------------------------------------------------------------
       # Start N and F dynamics:
@@ -336,7 +333,6 @@ trash = future_lapply(sub_scen_df$scen, function(i_scen) {
       list(N_track = N_track,
            F_track = F_track, # fleet x years x quarters x days
            FAA_track = FAA_track,
-           fleet_catch_proj = fleet_catch_proj,
            predC_track = predC_track
            )
       
@@ -443,19 +439,6 @@ trash = future_lapply(sub_scen_df$scen, function(i_scen) {
     colnames(F_df) = c("Fleet", "Year", "Quarter", "Day", "Value")
     save_F[[m]] = F_df %>% mutate(scen = i_scen, model = save_ss_input$mod_name) 
     
-    
-    # input Catch format:
-    inputC_df = as.data.frame(as.table(results_m$fleet_catch_proj), stringsAsFactors = FALSE) %>% 
-      mutate(across(where(is.character), as.integer)) 
-    colnames(inputC_df) = c("Fleet", "Quarter", "Day", "Value")
-    # Add fleet grouping:
-    inputC_df$Fleet_Gr = fleet_cat[[stock_name]][ inputC_df$Fleet ]
-    # Aggregate:
-    inputC_df = inputC_df %>% group_by(Fleet_Gr, Quarter, Day) %>% summarise(Value = sum(Value), .groups = "drop")
-    # to save some storage:
-    inputC_df = inputC_df %>% mutate(Value = round(Value, digits = 1)) 
-    save_inputC[[m]] = inputC_df %>% mutate(scen = i_scen, model = save_ss_input$mod_name)
-    
     # pred Catch format:
     predC_df = as.data.frame(as.table(results_m$predC_track), stringsAsFactors = FALSE) %>% 
       mutate(across(where(is.character), as.integer)) 
@@ -480,7 +463,6 @@ trash = future_lapply(sub_scen_df$scen, function(i_scen) {
   save_R = bind_rows(save_R)
   save_TotB = bind_rows(save_TotB)
   save_F = bind_rows(save_F)
-  save_inputC = bind_rows(save_inputC)
   save_predC = bind_rows(save_predC)
   save_MSY = bind_rows(save_MSY)
   
@@ -489,7 +471,6 @@ trash = future_lapply(sub_scen_df$scen, function(i_scen) {
   saveRDS(save_R, file = file.path("sims", scen_group, "R", paste0("sim_", i_scen, ".RDS")), compress = "xz")
   saveRDS(save_TotB, file = file.path("sims", scen_group, "TotB", paste0("sim_", i_scen, ".RDS")), compress = "xz")
   saveRDS(save_F, file = file.path("sims", scen_group, "F", paste0("sim_", i_scen, ".RDS")), compress = "xz")
-  saveRDS(save_inputC, file = file.path("sims", scen_group, "inputC", paste0("sim_", i_scen, ".RDS")), compress = "xz")
   saveRDS(save_predC, file = file.path("sims", scen_group, "predC", paste0("sim_", i_scen, ".RDS")), compress = "xz")
   saveRDS(save_MSY, file = file.path("sims", scen_group, "MSY", paste0("sim_", i_scen, ".RDS")), compress = "xz")
   
