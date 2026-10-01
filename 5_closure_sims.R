@@ -33,7 +33,7 @@ if(scen_group == "open") {
 }
 if(scen_group == "closure") {
   sub_scen_df = scen_df %>% filter(closed_flt != "None")
-  n_cores = 3 # depends on No. cores
+  n_cores = 10 # depends on No. cores
 }
 
 # -------------------------------------------------------------------------
