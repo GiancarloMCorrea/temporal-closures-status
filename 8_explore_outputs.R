@@ -22,7 +22,7 @@ R_df = readRDS(file.path(dir_output, "R_merged.RDS"))
 
 # Filter only last projection day:
 plot_df = SSB_df %>% filter(Year == n_yrs, 
-                             Quarter == n_qtrs)
+                            Quarter == n_qtrs)
 # Add scenario information:
 plot_df = plot_df %>% left_join(scen_df, by = "scen")
 
@@ -59,7 +59,7 @@ p1 = ggplot(data = plot_df4, aes(x = x_var, y = y_var, fill = perc_diff)) +
             size = 3,
             colour = "white") +
   scale_fill_viridis_c(name = "% SSB difference") +
-  xlab("Closed fleet") + ylab("Number of closed days | % catch redistribution") +
+  xlab("Closed fleet") + ylab("Number of closed days | % F redistribution") +
   theme_minimal() +
   theme(legend.position = "bottom",
         axis.text.x = element_text(angle = 90, hjust = 1, size = 9),
@@ -112,7 +112,7 @@ p2 = ggplot(data = plot_df4, aes(x = x_var, y = y_var, fill = perc_diff)) +
             size = 3,
             colour = "white") +
   scale_fill_viridis_c(name = "% SSB difference") +
-  xlab("Closed fleet") + ylab("Number of closed days | % catch redistribution") +
+  xlab("Closed fleet") + ylab("Number of closed days | % F redistribution") +
   theme_minimal() +
   theme(legend.position = "bottom",
         axis.text.x = element_text(angle = 90, hjust = 1, size = 9),
@@ -257,7 +257,7 @@ p3 = ggplot(data = plot_df4, aes(x = x_var, y = y_var, fill = perc_diff)) +
             size = 3,
             colour = "white") +
   scale_fill_viridis_c(name = "% R difference") +
-  xlab("Closed fleet") + ylab("Number of closed days | % catch redistribution") +
+  xlab("Closed fleet") + ylab("Number of closed days | % F redistribution") +
   theme_minimal() +
   theme(legend.position = "bottom",
         axis.text.x = element_text(angle = 90, hjust = 1, size = 9),
@@ -269,60 +269,58 @@ ggsave(filename = file.path("figures", "R_mean_perc.png"), plot = p3,
 # -------------------------------------------------------------------------
 # Plot mean FAA
 
-# Read output
-FAA_df = readRDS(file.path(dir_output, "FAA_merged.RDS"))
-
-# Sum FAA per year and then average over years:
-plot_df = FAA_df %>% group_by(Year, scen, model) %>% 
-  summarise(Value = sum(Value), .groups = "drop") %>% # now calculate average F over years
-  group_by(scen, model) %>% summarise(Value = mean(Value), .groups = "drop")
-# Add scenario information:
-plot_df = plot_df %>% left_join(scen_df, by = "scen")
-
-# First, create data frame for "None" fishery closed:
-plot_df1 = plot_df %>% filter(closed_flt == "None")
-
-# Second, create data frame for some kind of closure:
-plot_df2 = plot_df %>% filter(closed_flt != "None")
-
-# Attach no closure values to closure data.frame:
-plot_df3 = left_join(plot_df2, plot_df1 %>% select(model, stock, ann_catch, Value) %>% rename(Value_open = Value),
-                     by = c("model", "stock", "ann_catch"))
-# Calculate % increase due to closure with respect to no closure scenario:
-plot_df3 = plot_df3 %>% mutate(perc_diff = ((Value - Value_open)/Value_open)*100)
-# Replace Inf or NaN with NA (this should not happen)
-plot_df3 = plot_df3 %>% mutate(perc_diff = if_else(is.nan(perc_diff)|is.infinite(perc_diff), NA, perc_diff))
-# Summarise over model configs:
-plot_df4 = plot_df3 %>% group_by(stock, ann_catch, closed_flt, closed_qtr, closed_end_day,
-                                 catch_dist_prop, catch_dist_type) %>% 
-  summarise(perc_diff = median(perc_diff), .groups = "drop")
-
-# Plot:
-
-# Format df:
-plot_df4 = format_df(plot_df4)
-# Plot type tile
-plot_df4 = plot_df4 %>%
-  mutate(x_var = interaction(closed_flt, sep = " | "),
-         y_var = interaction(closed_end_day, catch_dist_prop, sep = " | "))
-
-# Make plot:
-p4 = ggplot(data = plot_df4, aes(x = x_var, y = y_var, fill = perc_diff)) +
-  geom_tile() +
-  geom_text(aes(label = sprintf("%.1f", perc_diff)),
-            size = 3,
-            colour = "black") +
-  scale_fill_viridis_c(name = "% F difference") +
-  xlab("Closed fleet") + ylab("Number of closed days | % catch redistribution") +
-  theme_minimal() +
-  theme(legend.position = "bottom",
-        axis.text.x = element_text(angle = 90, hjust = 1, size = 9),
-        axis.text.y = element_text(size = 9)) +
-  facet_grid2(closed_qtr ~ stock) 
-ggsave(filename = file.path("figures", "F_mean_perc.png"), plot = p4, 
-       width = 170, height = 170, units = "mm", dpi = 300)
-
-
+# # Read output
+# FAA_df = readRDS(file.path(dir_output, "FAA_merged.RDS"))
+# 
+# # Sum FAA per year and then average over years:
+# plot_df = FAA_df %>% group_by(Year, scen, model) %>% 
+#   summarise(Value = sum(Value), .groups = "drop") %>% # now calculate average F over years
+#   group_by(scen, model) %>% summarise(Value = mean(Value), .groups = "drop")
+# # Add scenario information:
+# plot_df = plot_df %>% left_join(scen_df, by = "scen")
+# 
+# # First, create data frame for "None" fishery closed:
+# plot_df1 = plot_df %>% filter(closed_flt == "None")
+# 
+# # Second, create data frame for some kind of closure:
+# plot_df2 = plot_df %>% filter(closed_flt != "None")
+# 
+# # Attach no closure values to closure data.frame:
+# plot_df3 = left_join(plot_df2, plot_df1 %>% select(model, stock, ann_catch, Value) %>% rename(Value_open = Value),
+#                      by = c("model", "stock", "ann_catch"))
+# # Calculate % increase due to closure with respect to no closure scenario:
+# plot_df3 = plot_df3 %>% mutate(perc_diff = ((Value - Value_open)/Value_open)*100)
+# # Replace Inf or NaN with NA (this should not happen)
+# plot_df3 = plot_df3 %>% mutate(perc_diff = if_else(is.nan(perc_diff)|is.infinite(perc_diff), NA, perc_diff))
+# # Summarise over model configs:
+# plot_df4 = plot_df3 %>% group_by(stock, ann_catch, closed_flt, closed_qtr, closed_end_day,
+#                                  catch_dist_prop, catch_dist_type) %>% 
+#   summarise(perc_diff = median(perc_diff), .groups = "drop")
+# 
+# # Plot:
+# 
+# # Format df:
+# plot_df4 = format_df(plot_df4)
+# # Plot type tile
+# plot_df4 = plot_df4 %>%
+#   mutate(x_var = interaction(closed_flt, sep = " | "),
+#          y_var = interaction(closed_end_day, catch_dist_prop, sep = " | "))
+# 
+# # Make plot:
+# p4 = ggplot(data = plot_df4, aes(x = x_var, y = y_var, fill = perc_diff)) +
+#   geom_tile() +
+#   geom_text(aes(label = sprintf("%.1f", perc_diff)),
+#             size = 3,
+#             colour = "black") +
+#   scale_fill_viridis_c(name = "% F difference") +
+#   xlab("Closed fleet") + ylab("Number of closed days | % catch redistribution") +
+#   theme_minimal() +
+#   theme(legend.position = "bottom",
+#         axis.text.x = element_text(angle = 90, hjust = 1, size = 9),
+#         axis.text.y = element_text(size = 9)) +
+#   facet_grid2(closed_qtr ~ stock) 
+# ggsave(filename = file.path("figures", "F_mean_perc.png"), plot = p4, 
+#        width = 170, height = 170, units = "mm", dpi = 300)
 
 # -------------------------------------------------------------------------
 # Plot SSB_MSY and MSY final projection year
@@ -368,7 +366,7 @@ p5 = ggplot(data = plot_df4 %>% filter(type == "MSY"), aes(x = x_var, y = y_var,
             size = 3,
             colour = "black") +
   scale_fill_viridis_c(name = "% MSY difference") +
-  xlab("Closed fleet") + ylab("Number of closed days | % catch redistribution") +
+  xlab("Closed fleet") + ylab("Number of closed days | % F redistribution") +
   theme_minimal() +
   theme(legend.position = "bottom",
         axis.text.x = element_text(angle = 90, hjust = 1, size = 9),
@@ -384,7 +382,7 @@ p6 = ggplot(data = plot_df4 %>% filter(type == "SSB_MSY"), aes(x = x_var, y = y_
             size = 3,
             colour = "white") +
   scale_fill_viridis_c(name = "% SSB_MSY difference") +
-  xlab("Closed fleet") + ylab("Number of closed days | % catch redistribution") +
+  xlab("Closed fleet") + ylab("Number of closed days | % F redistribution") +
   theme_minimal() +
   theme(legend.position = "bottom",
         axis.text.x = element_text(angle = 90, hjust = 1, size = 9),
@@ -395,13 +393,17 @@ ggsave(filename = file.path("figures", "SSBMSY_perc.png"), plot = p6,
 
 
 # -------------------------------------------------------------------------
-# Annual catch changes:
+# Annual average catch changes:
 
-Catch_df = readRDS(file.path(dir_output, "inputC_merged.RDS"))
+Catch_df = readRDS(file.path(dir_output, "predC_merged.RDS"))
 
-# Aggregate to get annual catches:
-Catch_df = Catch_df %>% group_by(Fleet_Gr, scen, model) %>%
+# Get average over years:
+Catch_df = Catch_df %>% group_by(Fleet_Gr, Year, scen, model) %>%
   summarise(Value = sum(Value), .groups = "drop")
+
+# Aggregate to get average annual catches:
+Catch_df = Catch_df %>% group_by(Fleet_Gr, scen, model) %>%
+  summarise(Value = mean(Value), .groups = "drop")
 
 # Summarise over model configs:
 Catch_df = Catch_df %>% group_by(Fleet_Gr, scen) %>%
@@ -458,7 +460,7 @@ p7 = ggplot(data = plot_merged, aes(x = x_var, y = y_var, fill = perc_diff)) +
             size = 3,
             colour = "white") +
   scale_fill_viridis_c(name = "% Annual Catch difference") +
-  xlab("Closed fleet") + ylab("Number of closed days | % catch redistribution") +
+  xlab("Closed fleet") + ylab("Number of closed days | % F redistribution") +
   theme_minimal() +
   theme(legend.position = "bottom",
         axis.text.x = element_text(angle = 90, hjust = 1, size = 9),

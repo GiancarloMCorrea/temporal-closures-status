@@ -170,7 +170,7 @@ trash = future_lapply(sub_scen_df$scen, function(i_scen) {
                   redist_daily_F = redist_F/(n_open_days + (n_qtrs - 1)*n_days_qtr)
                   for(q in 1:n_qtrs) {
                     if(q == c_qtr) fleet_F_proj[f,y,q,open_days] = fleet_F_proj[f,y,q,open_days] + redist_daily_F
-                    else fleet_F_proj[f,y,q,open_days] = fleet_F_proj[f,y,q,open_days] + redist_daily_F
+                    else fleet_F_proj[f,y,q,] = fleet_F_proj[f,y,q,] + redist_daily_F
                   }
               }
             } # redistribution conditional
@@ -466,11 +466,11 @@ trash = future_lapply(sub_scen_df$scen, function(i_scen) {
   save_predC = bind_rows(save_predC)
   save_MSY = bind_rows(save_MSY)
   
-  # Save outputs
+  # Save outputs (F only saved for open scenarios)
   saveRDS(save_SSB, file = file.path("sims", scen_group, "SSB", paste0("sim_", i_scen, ".RDS")), compress = "xz")
   saveRDS(save_R, file = file.path("sims", scen_group, "R", paste0("sim_", i_scen, ".RDS")), compress = "xz")
   saveRDS(save_TotB, file = file.path("sims", scen_group, "TotB", paste0("sim_", i_scen, ".RDS")), compress = "xz")
-  saveRDS(save_F, file = file.path("sims", scen_group, "F", paste0("sim_", i_scen, ".RDS")), compress = "xz")
+  if(scen_group == "open") saveRDS(save_F, file = file.path("sims", scen_group, "F", paste0("sim_", i_scen, ".RDS")), compress = "xz")
   saveRDS(save_predC, file = file.path("sims", scen_group, "predC", paste0("sim_", i_scen, ".RDS")), compress = "xz")
   saveRDS(save_MSY, file = file.path("sims", scen_group, "MSY", paste0("sim_", i_scen, ".RDS")), compress = "xz")
   

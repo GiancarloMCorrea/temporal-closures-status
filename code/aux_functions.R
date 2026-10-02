@@ -170,7 +170,7 @@ format_df = function(my_df) {
                            catch_dist_prop = factor(catch_dist_prop, levels = c("0%", "50%", "100%")),
                            closed_qtr = factor(closed_qtr, 
                                                    levels = 1:n_qtrs,
-                                                   labels = paste0("Quarter ", 1:n_qtrs)))
+                                                   labels = paste0("Season ", 1:n_qtrs)))
   # Return:
   return(my_df)
   

@@ -15,26 +15,29 @@ source("code/aux_functions.R")
 scen_df = readRDS(file.path("inputs", "scen_df.rds"))
 
 # Read data:
-inputC_df = readRDS(file.path(dir_output, "inputC_merged.RDS"))
+F_df = readRDS(file.path(dir_output, "F_merged.RDS"))
 
 # -------------------------------------------------------------------------
-# Plot catch redistribution strategies:
+# Plot F redistribution strategies:
 
-# First, plot daily catch (no closure):
+# First, plot daily F (no closure):
 this_scen = 3 # select one scenario (YFT) with no closure to plot
-this_fleet = "PSLS" 
+this_fleet = 4 # PSLS is 4 for all stocks
+this_fleet_gr = "PSLS"
 
-filt_df = inputC_df %>% filter(scen == this_scen) # filter scenario
+filt_df = F_df %>% filter(scen == this_scen) # filter scenario
 filt_df = left_join(filt_df, scen_df, by = "scen")
 plot_df = filt_df %>% filter(model == unique(filt_df$model)[1],
-                             Fleet_Gr == this_fleet)
-plot_df = plot_df %>% mutate(Time = as.integer((Day + (Quarter - 1) * n_days_qtr)))
+                             Year == 1,
+                             Fleet == this_fleet)
+plot_df = plot_df %>% mutate(Time = as.integer((Day + (Quarter - 1) * n_days_qtr))) %>%
+  arrange(Time)
 
 # Make plot:
 p1 = ggplot(data = plot_df, aes(x = Time, y = Value)) +
-  geom_col(fill = "aquamarine3", width = 0.7) +
-  xlab("Day of the year") + ylab("Daily catch (tonnes)") +
-  coord_cartesian(expand = c(1, 0, 0, 0), ylim = c(0, 160)) +
+  geom_line() +
+  xlab("Day of the year") + ylab("Daily fishing mortality") +
+  coord_cartesian(expand = c(1, 0, 0, 0), ylim = c(0, 1.3e-03)) +
   ggtitle("No closure") +
   theme(plot.title = element_text(hjust = 0.5, size = 11))
 ggsave(filename = file.path("figures", "ex_noclosure.png"), plot = p1, 
@@ -42,73 +45,56 @@ ggsave(filename = file.path("figures", "ex_noclosure.png"), plot = p1,
 
 # Save no closure df:
 closure_df = plot_df
+closure_df = closure_df %>% mutate(scenario = "No closure")
 
-# Find scenarios you want to plot:
-n_close_days = 60 # make sure it is in scenarios
-sub_scen_df = scen_df %>% filter(stock == unique(filt_df$stock), 
-                                 closed_flt == this_fleet,
-                                 closed_qtr == 1,
-                                 closed_end_day == n_close_days, 
-                                 catch_dist_prop %in% c(0, 0.5, 1) )
-these_scen = sub_scen_df$scen
+# Find aggregated F:
+n_closed_days = 60
+agg_F = sum(closure_df$Value[1:n_closed_days])
+F_open = agg_F/(n_days_qtr - n_closed_days + (n_qtrs - 1) * n_days_qtr )
 
-# Only select one fleet and model:
-plot_df = inputC_df %>% filter(scen %in% these_scen, 
-                               model == unique(filt_df$model)[1],
-                               Fleet_Gr == this_fleet)
-plot_df = plot_df %>% mutate(Time = as.integer((Day + (Quarter - 1) * n_days_qtr)))
-# Left join with no closure data frame:
-plot_df = left_join(plot_df, closure_df %>% select(Time, Value) %>% rename(ValueNoC = Value), by = "Time")
-# Calculate added daily catch:
-plot_df = plot_df %>% mutate(AddValue = if_else(Value > 0, Value - ValueNoC, Value))
-# Mutate closure days for plotting:
-plot_df = plot_df %>% mutate(ValueNoC = if_else(Value == 0, 0, ValueNoC))
-# Format for plotting:
-plot_df = plot_df %>% pivot_longer(cols = c("ValueNoC", "AddValue"))
-# Add scenario information:
-plot_df = plot_df %>% left_join(scen_df, by = "scen")
+# Make redistribution scenarios df:
+redist_df = closure_df
+redist_df$Value[1:n_closed_days] = 0
+# 0%:
+redist_0 = redist_df
+redist_p = 0
+redist_0$Value[(n_closed_days+1):(n_qtrs*n_days_qtr)] = redist_0$Value[(n_closed_days+1):(n_qtrs*n_days_qtr)] + F_open*redist_p
+redist_0 = redist_0 %>% mutate(scenario = "0%")
+# 50%:
+redist_50 = redist_df
+redist_p = 0.5
+redist_50$Value[(n_closed_days+1):(n_qtrs*n_days_qtr)] = redist_50$Value[(n_closed_days+1):(n_qtrs*n_days_qtr)] + F_open*redist_p
+redist_50 = redist_50 %>% mutate(scenario = "50%")
+# 100%:
+redist_100 = redist_df
+redist_p = 1
+redist_100$Value[(n_closed_days+1):(n_qtrs*n_days_qtr)] = redist_100$Value[(n_closed_days+1):(n_qtrs*n_days_qtr)] + F_open*redist_p
+redist_100 = redist_100 %>% mutate(scenario = "100%")
 
-# Make plot for catch_dist_prop == 0:
-p2 = ggplot(data = plot_df %>% filter(is.na(catch_dist_type)), 
-            aes(x = Time, y = value)) +
+# Plot all scenarios:
+merged_df = rbind(redist_0, redist_50, redist_100)
+merged_df = merged_df %>% mutate(scenario = factor(scenario, levels = c("0%", "50%", "100%")))
+
+# Make plot:
+p2 = ggplot(data = merged_df, aes(x = Time, y = Value, linetype = scenario)) +
+  geom_line() +
   annotate(
     "rect",
-    xmin = 1, xmax = n_close_days,
-    ymin = 0, ymax = 300,
+    xmin = 1, xmax = n_closed_days,
+    ymin = 0, ymax = 1,
     fill = "grey70", alpha = 0.3
   ) +
-  geom_col(aes(fill = name), width = 0.5) +
-  scale_fill_manual(values = c("coral3", "aquamarine3")) +
-  xlab("Day of the year") + ylab("Daily catch (tonnes)") +
-  coord_cartesian(expand = c(1, 0, 0, 0), ylim = c(0, 160)) +
-  ggtitle("0%") +
-  theme(legend.position = "none",
-        strip.background = element_blank(),
-        plot.title = element_text(hjust = 0.5, size = 11)) 
-
-# Make plot for catch_dist_prop != 0:
-plot_df_2 = plot_df %>% filter_out(is.na(catch_dist_type))
-plot_df_2 = format_df(plot_df_2)
-p3 = ggplot(data = plot_df_2, aes(x = Time, y = value)) +
-  annotate(
-    "rect",
-    xmin = 1, xmax = n_close_days,
-    ymin = 0, ymax = 300,
-    fill = "grey70", alpha = 0.3
-  ) +
-  geom_col(aes(fill = name), width = 0.5) +
-  scale_fill_manual(values = c("coral3", "aquamarine3")) +
-  xlab("Day of the year") + ylab("Daily catch (tonnes)") +
-  coord_cartesian(expand = c(1, 0, 0, 0), ylim = c(0, 160)) +
-  theme(legend.position = "none",
-        strip.background = element_blank(),
-        strip.text.x = element_text(size = 11)) +
-  facet_wrap(~ catch_dist_prop, ncol = 1)
+  coord_cartesian(expand = c(1, 0, 0, 0), ylim = c(0, 1.3e-03)) +
+  labs(x = "Day of the year", y = "Daily fishing mortality", linetype = "Redistribution:") +
+  ggtitle("Closures") +
+  theme(strip.background = element_blank(),
+        plot.title = element_text(hjust = 0.5, size = 11),
+        legend.position = c(0.7, 0.25)) 
 
 # Merge plots:
-p4 = gridExtra::grid.arrange(p1, p2, p3, layout_matrix = matrix(c(1,2,3,3), ncol = 2))
-ggsave(filename = file.path("figures", "ex_catch_redist.png"), plot = p4, 
-       width = 170, height = 160, units = "mm", dpi = 300)
+p3 = gridExtra::grid.arrange(p1, p2, ncol = 2)
+ggsave(filename = file.path("figures", "ex_F_redist.png"), plot = p3, 
+       width = 170, height = 80, units = "mm", dpi = 300)
 
 
 # -------------------------------------------------------------------------
@@ -173,7 +159,7 @@ ggsave(filename = file.path("figures", "ex_totB_closure.png"), plot = p1,
 
 diag_df = data.frame(Stock = c(rep("BET", times = 3), rep("SKJ", times = 3), rep("YFT", times = 3)),
                      Type = rep(c("End of assessment", "Projections in SS3 (observed annual catches)",
-                                  "Projections in SS3 and DM (constant annual catch)"), times = 3),
+                                  "Projections in DM (catch- or F-based)"), times = 3),
                      start  = as.Date(c(
                        "2018-01-01", "2024-01-01", "2025-01-01",
                        "2018-01-01", "2021-01-01", "2025-01-01",
