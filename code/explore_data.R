@@ -7,7 +7,7 @@ require(tidyr)
 require(ggh4x)
 source("2_set_params.R") # Read simulation parameters
 set_theme(theme_bw())
-lst_c_yr = 2024
+lst_c_yr = 2024 # last year projections in SS3
 
 # -------------------------------------------------------------------------
 # Explore SS F patterns for PSLS fleets:
@@ -23,13 +23,28 @@ fdat = fdat %>% filter(Fleet %in% 4:5, Yr %in% 2017:2024) %>%
 # Merge with seasonal df:
 fdat = fdat %>% 
   mutate(Fval = Fval*0.25, # because SS3 report seasonal F in annual scale
-         Seas = factor(Seas, levels = c("1", "2", "3", "4"),
-                       labels = c("Seas 1", "Seas 2", "Seas 3", "Seas 4")),
+         Seas = factor(Seas, levels = c("1", "2", "3", "4")),
          Fleet = factor(Fleet, levels = c("4", "5"),
                         labels = c("PS_FAD", "BBPS_Ghana")))
-
+# Polygon for projection area:
+polydf = bg <- data.frame(
+  stock = c("BET", "SKJ", "YFT"),
+  xmin = c(7.5, 4.5, 6.5)
+)
 
 p1 = ggplot(fdat, aes(x = factor(Yr), y = Fval)) +
+  geom_rect(
+    data = polydf,
+    aes(
+      xmin = xmin,
+      xmax = 8.75,
+      ymin = -Inf,
+      ymax = Inf
+    ),
+    inherit.aes = FALSE,
+    fill = "grey80",
+    alpha = 0.4
+  ) +
   # seasonal points
   geom_point(
     aes(colour = Seas),
@@ -71,6 +86,18 @@ ann_fdat = fdat %>% group_by(Yr, Fleet, model, stock) %>%
   summarise(Fval = sum(Fval)) 
 
 p2 = ggplot(ann_fdat, aes(x = factor(Yr), y = Fval)) +
+  geom_rect(
+    data = polydf,
+    aes(
+      xmin = xmin,
+      xmax = 8.75,
+      ymin = -Inf,
+      ymax = Inf
+    ),
+    inherit.aes = FALSE,
+    fill = "grey80",
+    alpha = 0.4
+  ) +
   # seasonal points
   geom_point(
     position = position_dodge(width = 0.6),
