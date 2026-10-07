@@ -40,8 +40,8 @@ plot_df1 = plot_df %>% filter(closed_flt == "None")
 plot_ssb_open = plot_df1 # saved for later
 # Save No closure in table:
 tab1 = plot_df1 %>% group_by(stock) %>% 
-           summarise(Value = median(Value), .groups = "drop") %>%
-           mutate(Variable = "SSB (End-of-projection)", "Fleet group" = "-")
+           summarise(Value = round(median(Value)), .groups = "drop") %>%
+           mutate(Variable = "SSB (end of projection)", "Fleet group" = "-")
 
 # -------------------------------------------------------------------------
 # Mean R
@@ -57,8 +57,8 @@ plot_df1 = plot_df %>% filter(closed_flt == "None")
 
 # Save No closure in table:
 tab2 = plot_df1 %>% group_by(stock) %>% 
-          summarise(Value = median(Value), .groups = "drop") %>%
-          mutate(Variable = "Average R", "Fleet group" = "-")
+          summarise(Value = round(median(Value)), .groups = "drop") %>%
+          mutate(Variable = "Average recruitment", "Fleet group" = "-")
 
 
 # -------------------------------------------------------------------------
@@ -71,10 +71,10 @@ plot_df = MSY_df %>% left_join(scen_df, by = "scen")
 plot_df1 = plot_df %>% filter(closed_flt == "None")
 # Save No closure in table:
 tab3 = plot_df1 %>% group_by(stock, type) %>% 
-         summarise(Value = median(value), .groups = "drop") %>%
+         summarise(Value = round(median(value)), .groups = "drop") %>%
          rename(Variable = type) %>%
          mutate("Fleet group" = "-",
-                Variable = paste0(Variable, " (End-of-projection)"))
+                Variable = paste0(Variable, " (end of projection)"))
 
 
 # -------------------------------------------------------------------------
@@ -89,8 +89,8 @@ plot_df1 = left_join(plot_df1, plot_ssb_open)
 plot_df1 = plot_df1 %>% mutate(Value = Value/value) %>% select(-value)
 # Save No closure in table:
 tab4 = plot_df1 %>% group_by(stock) %>% 
-         summarise(Value = median(Value), .groups = "drop") %>%
-         mutate(Variable = "SSB/SSB_MSY (End-of-projection)", "Fleet group" = "-")
+         summarise(Value = round(median(Value), digits = 2), .groups = "drop") %>%
+         mutate(Variable = "SSB/SSB_MSY (end of projection)", "Fleet group" = "-")
 
 
 # -------------------------------------------------------------------------
@@ -111,9 +111,9 @@ Catch_merged = bind_rows(Catch_df1, Catch_df2)
 Catch_merged = Catch_merged %>% left_join(scen_df, by = "scen")
 # Over model configs:
 Catch_merged = Catch_merged %>% group_by(stock, Fleet_Gr) %>%
-  summarise(Value = median(Value), .groups = "drop")
+  summarise(Value = round(median(Value)), .groups = "drop")
 # Rename:
-tab5 = Catch_merged %>% rename("Fleet group" = Fleet_Gr) %>% mutate(Variable = "Annual Catch")
+tab5 = Catch_merged %>% rename("Fleet group" = Fleet_Gr) %>% mutate(Variable = "Average annual Catch")
 
 # -------------------------------------------------------------------------
 # Annual Catch (excluding PSLS)
@@ -128,9 +128,9 @@ Catch_df1 = Catch_df %>% filter(scen %in% 1:3,
 Catch_merged = Catch_df1 %>% left_join(scen_df, by = "scen")
 # Over model configs:
 Catch_merged = Catch_merged %>% group_by(stock) %>%
-  summarise(Value = median(Value), .groups = "drop")
+  summarise(Value = round(median(Value)), .groups = "drop")
 # Rename:
-tab6 = Catch_merged %>% mutate(Variable = "Annual Catch",
+tab6 = Catch_merged %>% mutate(Variable = "Average annual Catch",
                                "Fleet group" = "All excluding PSLS")
 
 # -------------------------------------------------------------------------
@@ -138,6 +138,22 @@ tab6 = Catch_merged %>% mutate(Variable = "Annual Catch",
 merged_tab = bind_rows(tab1, tab2, tab3, tab4, tab5, tab6)
 # Wider:
 merged_tab = merged_tab %>% pivot_wider(names_from = "stock", values_from = "Value")
+# Format:
+merged_tab_fmt <- merged_tab |>
+  dplyr::mutate(
+    dplyr::across(
+      where(is.numeric),
+      ~ format(
+        .,
+        big.mark = ",",
+        scientific = FALSE,
+        trim = TRUE,
+        drop0trailing = TRUE
+      )
+    )
+  )
 
 # Save:
-saveRDS(merged_tab, file.path("tables/open_absolute.rds"))
+tab_txt = knitr::kable(merged_tab_fmt,
+                       align = rep("c", times = 5))
+writeLines(tab_txt, "tables/absolute_open_scen.txt")
