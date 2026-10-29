@@ -125,7 +125,7 @@ for(s in seq_along(stock_vec)) {
     
     # Extract relevant information
     mymod = SS_output(dir = file.path("SS_proj", stock_name, basename(all_mods[m])), verbose = FALSE, printstats = FALSE)
-    df_bio[[m]] = mymod$timeseries %>% filter(Yr %in% fore_yrs) %>% select(Yr, Seas, SpawnBio, Recruit_0) %>%
+    df_bio[[m]] = mymod$timeseries %>% filter(Yr >= 1990) %>% select(Yr, Seas, SpawnBio, Recruit_0) %>%
       mutate(model = basename(all_mods[m]))
     
     # Now find Numbers at age for end of 2024, which will be initial value in daily model:

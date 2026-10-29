@@ -27,7 +27,7 @@ fdat = fdat %>%
          Fleet = factor(Fleet, levels = c("4", "5"),
                         labels = c("PS_FAD", "BBPS_Ghana")))
 # Polygon for projection area:
-polydf = bg <- data.frame(
+polydf = data.frame(
   stock = c("BET", "SKJ", "YFT"),
   xmin = c(7.5, 4.5, 6.5)
 )

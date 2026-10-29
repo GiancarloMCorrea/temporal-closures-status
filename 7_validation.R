@@ -75,23 +75,6 @@ p2 = ggplot(data = R_filt %>% filter(stock == this_stock), aes(x = Time, y = Val
 ggsave(filename = file.path("figures", paste0("validation_R_", this_stock, ".png")), plot = p2, 
        width = 180, height = 150, units = "mm", dpi = 300)
 
-
-# -------------------------------------------------------------------------
-# Plot trajectories per config in SSB from DM:
-median_dat = SSB_filt %>% group_by(Time, stock) %>% summarise(Value = median(Value), .groups = "drop")
-p1 = ggplot(data = SSB_filt, aes(x = Time, y = Value*1e-03, group = model)) +
-  geom_line(color = "grey", alpha = 0.7) +
-  geom_line(data = median_dat, aes(x = Time, y = Value*1e-03), 
-            color = "black", inherit.aes = FALSE) +
-  scale_x_continuous(breaks = seq(from = lst_c_yr + 1, by = 4, length.out = 3)) +
-  coord_cartesian(ylim = c(0, NA)) +
-  ylab("Spawning biomass (x1000 tonnes)") +
-  theme(strip.background = element_blank()) +
-  facet_wrap(~ stock, scales = "free_y")
-ggsave(filename = file.path("figures", "validation_SSB_traj.png"), plot = p1, 
-       width = 180, height = 75, units = "mm", dpi = 300)
-
-
 # -------------------------------------------------------------------------
 # Make sure projected catch-per-fleet in DM is identical to SS input catch:
 
@@ -144,35 +127,3 @@ p3 = ggplot(data = predC_Gr_2 %>% filter(stock == this_stock, Fleet_Gr != "PS"),
   facet_wrap(~ Fleet_Gr, scales = "free_y")
 ggsave(filename = file.path("figures", paste0("validation_Catch_", this_stock, ".png")), plot = p3, 
        width = 180, height = 130, units = "mm", dpi = 300)
-
-
-# -------------------------------------------------------------------------
-# Plot catch proportions by fleet and season used in projection:
-Master_Fleet = imap_dfr(
-                  fleet_cat,
-                  ~ tibble(
-                    stock = .y,
-                    Fleet_Gr = .x,
-                    Fleet = seq_along(.x)
-                  )
-                )
-# Add Fleet group to catch data:
-ForeCatch_SS = left_join(ForeCatch_SS, Master_Fleet, by = c("stock", "Fleet"))
-# Remove PS fleet since no important:
-ForeCatch_SS = ForeCatch_SS %>% filter(Fleet_Gr != "PS")
-# Aggregate:
-Proj_Catch = ForeCatch_SS %>% filter(Year == 1) %>% # only first year is needed
-  group_by(stock, Seas, Fleet_Gr) %>%
-  summarise(Catch = sum(Catch), .groups = "drop")
-Proj_Catch = Proj_Catch %>% mutate(Seas = factor(Seas), Fleet_Gr = factor(Fleet_Gr))
-
-p1 = ggplot(data = Proj_Catch) +
-  geom_bar(aes(x = Seas, y = Catch*1e-03, fill = Fleet_Gr), position = "stack", stat = "identity") +
-  scale_fill_brewer(palette = "Set2") +
-  theme_bw() +
-  labs(x = "Season", y = "Catch (x1000 tonnes)", fill = "Fleet group:") +
-  theme(legend.position = "bottom",
-        strip.background = element_blank()) +
-  facet_wrap(~ stock, scales = "free_y")
-ggsave(filename = file.path("figures", "catch_seas_fleet.png"), plot = p1, 
-       width = 180, height = 100, units = "mm", dpi = 300)
