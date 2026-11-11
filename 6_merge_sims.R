@@ -38,3 +38,8 @@ all_sims = c(list.files(file.path("sims", "open", "MSY"), full.names = TRUE),
              list.files(file.path("sims", "closure", "MSY"), full.names = TRUE))
 merged_df = all_sims %>% map(readRDS) %>% list_rbind()
 saveRDS(merged_df, file = file.path("outputs", "MSY_merged.RDS"), compress = "xz")
+
+# Merge pass (only available for open scenarios):
+all_sims = c(list.files(file.path("sims", "open", "pass"), full.names = TRUE))
+merged_df = all_sims %>% map(readRDS) %>% list_rbind()
+saveRDS(merged_df, file = file.path("outputs", "pass_merged.RDS"), compress = "xz")
