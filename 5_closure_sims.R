@@ -21,6 +21,7 @@ dir.create(file.path("sims", scen_group, "TotB"), showWarnings = FALSE)
 dir.create(file.path("sims", scen_group, "F"), showWarnings = FALSE)
 dir.create(file.path("sims", scen_group, "predC"), showWarnings = FALSE)
 dir.create(file.path("sims", scen_group, "MSY"), showWarnings = FALSE)
+dir.create(file.path("sims", scen_group, "pass"), showWarnings = FALSE)
 
 # Read model config info:
 mod_info = read.csv(file.path("inputs", "model_info.csv"))
@@ -71,10 +72,15 @@ trash = future_lapply(sub_scen_df$scen, function(i_scen) {
   # Read F results (from No closure) for this stock:
   if(scen_group == "closure") {
     open_res = readRDS(file.path("sims", "open", "F",
-      paste0("sim_",
-                   scen_df %>% filter(stock == stock_name, closed_flt == "None") %>% pull(scen),
-                   ".rds"
-    ) ) )
+                                paste0("sim_",
+                                             scen_df %>% filter(stock == stock_name, closed_flt == "None") %>% pull(scen),
+                                             ".rds"
+                                ) ) )
+    pass_df = readRDS(file.path("sims", "open", "pass",
+                                paste0("sim_",
+                                       scen_df %>% filter(stock == stock_name, closed_flt == "None") %>% pull(scen),
+                                       ".rds"
+                                ) ) )
   }
   
   # Create objects to save results:
@@ -84,9 +90,20 @@ trash = future_lapply(sub_scen_df$scen, function(i_scen) {
   save_F = list()
   save_predC = list()
   save_MSY = list()
+  save_pass = list()
   for(m in these_mods) {
     
+    # Read model name:
     this_mod = mod_info %>% filter(stock == stock_name, mod_i == m) %>% pull(mod_name)
+    
+    # check if model passed for open scenarios
+    if(scen_group == "closure") {
+      if( !(pass_df %>% filter(model == this_mod) %>% pull(pass)) ) {
+        next # move to next model if pass check failed
+      }
+    }
+    
+    # Continue...
     load(file.path("inputs", stock_name, this_mod, "input.RData"))
     
     if(scen_group == "closure") {
@@ -328,12 +345,16 @@ trash = future_lapply(sub_scen_df$scen, function(i_scen) {
           
         } # quarter loop
       } # year loop
+      
+      # Determine if last year catch is equal to specified TAC:
+      pred_TAC = sum(predC_track[,n_yrs,,])
     
       # Return inside with:
       list(N_track = N_track,
            F_track = F_track, # fleet x years x quarters x days
            FAA_track = FAA_track,
-           predC_track = predC_track
+           predC_track = predC_track,
+           pass_check = if_else(ann_catch - pred_TAC < 1, TRUE, FALSE) # ann catch should be equal or larger than pred TAC
            )
       
     }) -> results_m # with
@@ -401,7 +422,7 @@ trash = future_lapply(sub_scen_df$scen, function(i_scen) {
       birth_season = 1:n_qtrs,
       h = save_ss_input$h_par, 
       R0 = save_ss_input$R0, 
-      Fmult_range = c(0.001, 10)
+      Fmult_range = c(0.001, 15)
     )
     save_MSY[[m]] = data.frame(scen = i_scen, 
                         model = save_ss_input$mod_name,
@@ -451,6 +472,9 @@ trash = future_lapply(sub_scen_df$scen, function(i_scen) {
     predC_df = predC_df %>% mutate(Value = round(Value, digits = 1)) 
     save_predC[[m]] = predC_df %>% mutate(scen = i_scen, model = save_ss_input$mod_name)
     
+    # save pass check
+    save_pass[[m]] = data.frame(pass = results_m$pass_check) %>% mutate(scen = i_scen, model = save_ss_input$mod_name)
+    
     # Remove:
     rm(save_ss_input)
     
@@ -465,6 +489,7 @@ trash = future_lapply(sub_scen_df$scen, function(i_scen) {
   save_F = bind_rows(save_F)
   save_predC = bind_rows(save_predC)
   save_MSY = bind_rows(save_MSY)
+  save_pass = bind_rows(save_pass)
   
   # Save outputs (F only saved for open scenarios)
   saveRDS(save_SSB, file = file.path("sims", scen_group, "SSB", paste0("sim_", i_scen, ".RDS")), compress = "xz")
@@ -473,6 +498,7 @@ trash = future_lapply(sub_scen_df$scen, function(i_scen) {
   if(scen_group == "open") saveRDS(save_F, file = file.path("sims", scen_group, "F", paste0("sim_", i_scen, ".RDS")), compress = "xz")
   saveRDS(save_predC, file = file.path("sims", scen_group, "predC", paste0("sim_", i_scen, ".RDS")), compress = "xz")
   saveRDS(save_MSY, file = file.path("sims", scen_group, "MSY", paste0("sim_", i_scen, ".RDS")), compress = "xz")
+  if(scen_group == "open") saveRDS(save_pass, file = file.path("sims", scen_group, "pass", paste0("sim_", i_scen, ".RDS")))
   
 } )# parallel loop over sims
 

@@ -19,8 +19,7 @@ for(s in seq_along(stock_vec)) {
   dir.create(file.path("inputs", stock_name), showWarnings = FALSE)
   
   # Path where models are saved:
-  mod_path = file.path("C:/Use/OneDrive - AZTI/General - MSE_TROPIC_ICCAT/SS3_outputs/Grids3Species", stock_name, 
-                       vec_mod[stock_name])
+  mod_path = file.path(SS3_folder, stock_name, vec_mod[stock_name])
   all_mods = list.dirs(path = mod_path, full.names = TRUE, recursive = FALSE)
   
   # Save model names and index:

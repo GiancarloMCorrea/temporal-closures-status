@@ -1,5 +1,10 @@
-# Define simulation parameters:
 
+# Folder where SS3 outputs are saved:
+SS3_folder = "C:/Users/gmoron/OneDrive - AZTI/General - MSE_TROPIC_ICCAT/SS3_outputs/Grids3Species"
+
+# -------------------------------------------------------------------------
+
+# Define simulation parameters:
 flt_prop_yrs = 2024 # years to get catch-per-fleet and season prop in projection and status-quo annual catch
 fad_prop_yrs = 2019 # years to calculate seasonal prop of fleet-specific annual catch
 # only applies to FAD (PSLS) fleets 
@@ -17,9 +22,9 @@ vec_mod = c('BET' = '2025/grid',
             'SKJ' = 'ESKJ_SS3_project_detailed', 
             'YFT' = 'update/grid')
 # TAC vector for projections:
-tac_vec = c('BET' = 73000, # this is TAC
-            'SKJ' = 150000, # this is recommendation. the value should be 220,000, but it crashes the stock when recruitment is not rescaled
-            'YFT' = 110000) # this is recommendation
+tac_vec = c('BET' = 73011, # this is TAC
+            'SKJ' = 220000, # this comes from average values from recent years
+            'YFT' = 110000) # this is TAC
 
 
 # -------------------------------------------------------------------------
