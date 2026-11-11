@@ -15,6 +15,11 @@ source("code/aux_functions.R")
 # Read scenarios:
 scen_df = readRDS(file.path("inputs", "scen_df.rds"))
 
+# Read scenarios passed:
+pass_df = readRDS(file.path("outputs", "pass_merged.rds"))
+pass_df = left_join(pass_df,
+                    scen_df %>% filter(scen %in% pass_df$scen) %>% select(scen, stock))
+
 # Read SSB output
 SSB_df = readRDS(file.path(dir_output, "SSB_merged.RDS"))
 
@@ -35,6 +40,9 @@ plot_df = SSB_df %>% filter(Year == n_yrs,
 # Add scenario information:
 plot_df = plot_df %>% left_join(scen_df, by = "scen")
 
+# Filter passed:
+plot_df = plot_df %>% semi_join(pass_df %>% filter(pass), by = c("model", "stock"))
+
 # First, create data frame for "None" fishery closed:
 plot_df1 = plot_df %>% filter(closed_flt == "None")
 plot_ssb_open = plot_df1 # saved for later
@@ -52,6 +60,9 @@ plot_df = R_df %>% group_by(scen, model) %>%
 # Add scenario information:
 plot_df = plot_df %>% left_join(scen_df, by = "scen")
 
+# Filter passed:
+plot_df = plot_df %>% semi_join(pass_df %>% filter(pass), by = c("model", "stock"))
+
 # First, create data frame for "None" fishery closed:
 plot_df1 = plot_df %>% filter(closed_flt == "None")
 
@@ -66,6 +77,9 @@ tab2 = plot_df1 %>% group_by(stock) %>%
 
 # Add scenario information:
 plot_df = MSY_df %>% left_join(scen_df, by = "scen")
+
+# Filter passed:
+plot_df = plot_df %>% semi_join(pass_df %>% filter(pass), by = c("model", "stock"))
 
 # First, create data frame for "None" fishery closed:
 plot_df1 = plot_df %>% filter(closed_flt == "None")
@@ -83,6 +97,9 @@ tab3 = plot_df1 %>% group_by(stock, type) %>%
 # Add scenario information:
 plot_df = MSY_df %>% filter(type == "SSB_MSY") %>% left_join(scen_df, by = "scen")
 
+# Filter passed:
+plot_df = plot_df %>% semi_join(pass_df %>% filter(pass), by = c("model", "stock"))
+
 # First, create data frame for "None" fishery closed:
 plot_df1 = plot_df %>% filter(closed_flt == "None")
 plot_df1 = left_join(plot_df1, plot_ssb_open)
@@ -95,6 +112,9 @@ tab4 = plot_df1 %>% group_by(stock) %>%
 
 # -------------------------------------------------------------------------
 # Annual Catch (Closed Fleet)
+Catch_df = Catch_df %>% left_join(scen_df, by = "scen")
+# Filter passed:
+Catch_df = Catch_df %>% semi_join(pass_df %>% filter(pass), by = c("model", "stock"))
 
 # Fleet specific:
 Catch_df1 = Catch_df %>% filter(scen %in% 1:3, 

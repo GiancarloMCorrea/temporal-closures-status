@@ -16,6 +16,12 @@ source("code/aux_functions.R")
 # Read scenarios:
 scen_df = readRDS(file.path("inputs", "scen_df.rds"))
 
+# Read scenarios passed:
+pass_df = readRDS(file.path("outputs", "pass_merged.rds"))
+pass_df = left_join(pass_df,
+                    scen_df %>% filter(scen %in% pass_df$scen) %>% select(scen, stock))
+pass_df = format_modname(pass_df)
+
 # Read data:
 F_df = readRDS(file.path(dir_output, "F_merged.RDS"))
 
@@ -106,8 +112,12 @@ ggsave(filename = file.path("figures", "catch_seas_fleet.png"), plot = p1,
 
 # -------------------------------------------------------------------------
 # Plot trajectories per config in SSB from DM:
-median_dat = SSB_filt %>% group_by(Time, stock) %>% summarise(Value = median(Value), .groups = "drop")
-p1 = ggplot(data = SSB_filt, aes(x = Time, y = Value*1e-03, group = model)) +
+# Only models that passed check
+
+SSB_passed = SSB_filt %>% semi_join(pass_df %>% filter(pass), by = c("model", "stock"))
+median_dat = SSB_passed %>% group_by(Time, stock) %>% summarise(Value = median(Value), .groups = "drop")
+
+p1 = ggplot(data = SSB_passed, aes(x = Time, y = Value*1e-03, group = model)) +
   geom_line(color = "grey", alpha = 0.7) +
   geom_line(data = median_dat, aes(x = Time, y = Value*1e-03), 
             color = "black", inherit.aes = FALSE) +

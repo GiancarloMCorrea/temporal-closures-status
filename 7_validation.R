@@ -47,7 +47,7 @@ SSB_filt = format_modname(SSB_filt)
 R_filt = format_modname(R_filt)
 
 # Plot: 
-this_stock = "BET"
+this_stock = "YFT"
 # SSB by stock:
 p1 = ggplot(data = SSB_filt %>% filter(stock == this_stock), aes(x = Time, y = Value*1e-03)) +
   geom_line() +
