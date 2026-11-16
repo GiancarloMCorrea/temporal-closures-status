@@ -160,14 +160,14 @@ BH_fun = function(R_0, SSB_0, h_par, SSB_val) {
 format_df = function(my_df) {
   
   # Redistribution as percentage:
-  my_df = my_df %>% mutate(catch_dist_prop = paste0(catch_dist_prop*100, "%"))
+  my_df = my_df %>% mutate(catch_dist_prop = catch_dist_prop*100, "%")
   # Filter redistribution type:
   my_df = my_df %>% filter(catch_dist_type %in% c(NA, "year"))
   # Make factor variables:
   my_df = my_df %>% mutate(closed_flt = factor(closed_flt),
                            closed_end_day = factor(closed_end_day),
                            stock = factor(stock),
-                           catch_dist_prop = factor(catch_dist_prop, levels = c("0%", "50%", "100%")),
+                           catch_dist_prop = factor(catch_dist_prop, levels = c("0", "50", "100")),
                            closed_qtr = factor(closed_qtr, 
                                                    levels = 1:n_qtrs,
                                                    labels = paste0("Season ", 1:n_qtrs)))
@@ -527,3 +527,116 @@ SS_yield_curve = function(Fmult_vec = seq(0, 2, length.out = 40),
 # abline(v = msy_out$Fmsy_mult, lty = 2)
 
 
+# -------------------------------------------------------------------------
+# Make plot difference with points, median, and quantiles:
+
+my_summ_plot = function(my_data, var_label = "SSB", remove_x = FALSE) {
+
+  summary_dat <- my_data %>%
+    group_by(
+      stock,
+      closed_qtr,
+      closed_flt,
+      closed_end_day,
+      catch_dist_prop
+    ) %>%
+    summarise(
+      median = median(perc_diff, na.rm = TRUE),
+      q05 = quantile(perc_diff, 0.05, na.rm = TRUE),
+      q95 = quantile(perc_diff, 0.95, na.rm = TRUE),
+      .groups = "drop"
+    )
+  
+  # Define width in jitter:
+  width_1 = 0.7
+  
+  # Make plot:
+  p1 = ggplot(
+      data = my_data,
+      aes(
+        x = closed_flt,
+        y = perc_diff,
+        colour = catch_dist_prop,
+        shape = closed_end_day,
+        group = interaction(catch_dist_prop, closed_end_day)
+      )
+    ) +
+    # All assessment-grid models
+    geom_point(
+      position = position_jitterdodge(
+        jitter.width = 0.1,
+        dodge.width = width_1
+      ),
+      alpha = 0.20,
+      size = 1
+    ) +
+    # 5th–95th percentile across models
+    geom_errorbar(
+      data = summary_dat,
+      aes(
+        x = closed_flt,
+        ymin = q05,
+        ymax = q95,
+        colour = catch_dist_prop,
+        group = interaction(catch_dist_prop, closed_end_day)
+      ),
+      position = position_dodge(width = width_1),
+      width = 0,
+      linewidth = 0.5,
+      inherit.aes = FALSE
+    ) +
+    # Median across models
+    geom_point(
+      data = summary_dat,
+      aes(
+        x = closed_flt,
+        y = median,
+        colour = catch_dist_prop,
+        shape = closed_end_day,
+        group = interaction(catch_dist_prop, closed_end_day)
+      ),
+      position = position_dodge(width = width_1),
+      size = 2,
+      inherit.aes = FALSE
+    ) +
+    scale_colour_manual(
+      values = c(
+        "0"   = "#0072B2",  # blue
+        "50"  = "#E69F00",  # orange
+        "100" = "#D55E00"   # vermillion
+      )
+    ) +
+    geom_hline(
+      yintercept = 0,
+      linetype = "dashed",
+      colour = "grey40"
+    ) +
+    facet_grid2(stock ~ closed_qtr, scales = "free_y") +
+    labs(
+      x = "Closed fleet group",
+      y = paste0("Change in ", var_label, " (%)"),
+      colour = "F redistribution (%):",
+      shape = "Number of closed days:"
+    ) +
+    theme_bw() +
+    theme(
+      legend.position = "bottom",
+      panel.grid.minor = element_blank(),
+      strip.background = element_blank(),
+      strip.text = element_text(size = 10, face = "bold"),
+      axis.text.x = element_text(angle = 90, hjust = 1, size = 9),
+      axis.text.y = element_text(size = 9)
+    )
+  
+  if(remove_x) {
+    p1 = p1 + 
+      theme(
+        axis.title.x = element_blank(),
+        axis.text.x = element_blank(),
+        axis.ticks.x = element_blank()
+      )
+  }
+
+  return(p1)
+  
+}

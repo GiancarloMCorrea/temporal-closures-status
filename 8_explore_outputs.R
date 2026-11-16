@@ -60,37 +60,13 @@ plot_df3 = left_join(plot_df2, plot_df1 %>% select(model, stock, ann_catch, Valu
 plot_df3 = plot_df3 %>% mutate(perc_diff = ((Value - Value_open)/Value_open)*100)
 # Replace Inf or NaN with NA (this should not happen)
 plot_df3 = plot_df3 %>% mutate(perc_diff = if_else(is.nan(perc_diff)|is.infinite(perc_diff), NA, perc_diff))
-# Summarise over model configs:
-plot_df4 = plot_df3 %>% group_by(stock, ann_catch, closed_flt, closed_qtr, closed_end_day,
-                                 catch_dist_prop, catch_dist_type) %>% 
-  summarise(perc_diff = median(perc_diff), .groups = "drop")
-
-# Plot:
-
 # Format df:
-plot_df4 = format_df(plot_df4)
-# Plot type tile
-plot_df4 = plot_df4 %>%
-  mutate(x_var = interaction(closed_flt, sep = " | "),
-         y_var = interaction(closed_end_day, catch_dist_prop, sep = " | "))
+plot_df3 = format_df(plot_df3)
 
 # Make plot:
-p1 = ggplot(data = plot_df4, aes(x = x_var, y = y_var, fill = perc_diff)) +
-  geom_tile() +
-  geom_text(aes(label = sprintf("%.1f", perc_diff), 
-                colour = after_scale(
-                  ifelse(farver::decode_colour(fill, "rgb", to = "hcl")[, "l"] > 55,
-                         "black", "white"))),
-            size = 3 ) +
-  scale_fill_viridis_c(name = "% SSB") +
-  xlab("Closed fleet") + ylab("Number of closed days | % F redistribution") +
-  theme_minimal() +
-  theme(legend.position = "bottom",
-        axis.text.x = element_text(angle = 90, hjust = 1, size = 9),
-        axis.text.y = element_text(size = 9)) +
-  facet_grid2(closed_qtr ~ stock) 
+p1 = my_summ_plot(my_data = plot_df3, var_label = "spawning biomass")
 ggsave(filename = file.path("figures", "SSB_endyr_perc.png"), plot = p1, 
-       width = 170, height = 170, units = "mm", dpi = 300)
+       width = 190, height = 150, units = "mm", dpi = 300)
 
 
 # -------------------------------------------------------------------------
@@ -117,37 +93,13 @@ plot_df3 = left_join(plot_df2, plot_df1 %>% select(model, stock, ann_catch, Valu
 plot_df3 = plot_df3 %>% mutate(perc_diff = ((Value - Value_open)/Value_open)*100)
 # Replace Inf or NaN with NA (this should not happen)
 plot_df3 = plot_df3 %>% mutate(perc_diff = if_else(is.nan(perc_diff)|is.infinite(perc_diff), NA, perc_diff))
-# Summarise over model configs:
-plot_df4 = plot_df3 %>% group_by(stock, ann_catch, closed_flt, closed_qtr, closed_end_day,
-                                 catch_dist_prop, catch_dist_type) %>% 
-  summarise(perc_diff = median(perc_diff), .groups = "drop")
-
-# Plot:
-
 # Format df:
-plot_df4 = format_df(plot_df4)
-# Plot type tile
-plot_df4 = plot_df4 %>%
-  mutate(x_var = interaction(closed_flt, sep = " | "),
-         y_var = interaction(closed_end_day, catch_dist_prop, sep = " | "))
+plot_df3 = format_df(plot_df3)
 
 # Make plot:
-p2 = ggplot(data = plot_df4, aes(x = x_var, y = y_var, fill = perc_diff)) +
-  geom_tile() +
-  geom_text(aes(label = sprintf("%.1f", perc_diff),
-                colour = after_scale(
-                  ifelse(farver::decode_colour(fill, "rgb", to = "hcl")[, "l"] > 55,
-                         "black", "white"))),
-            size = 3) +
-  scale_fill_viridis_c(name = "% SSB") +
-  xlab("Closed fleet") + ylab("Number of closed days | % F redistribution") +
-  theme_minimal() +
-  theme(legend.position = "bottom",
-        axis.text.x = element_text(angle = 90, hjust = 1, size = 9),
-        axis.text.y = element_text(size = 9)) +
-  facet_grid2(closed_qtr ~ stock) 
+p2 = my_summ_plot(my_data = plot_df3, var_label = "spawning biomass")
 ggsave(filename = file.path("figures", "SSB_mean_perc.png"), plot = p2, 
-       width = 170, height = 170, units = "mm", dpi = 300)
+       width = 190, height = 150, units = "mm", dpi = 300)
 
 # -------------------------------------------------------------------------
 # Plot Total Biomass gain after closure:
@@ -265,37 +217,13 @@ plot_df3 = left_join(plot_df2, plot_df1 %>% select(model, stock, ann_catch, Valu
 plot_df3 = plot_df3 %>% mutate(perc_diff = ((Value - Value_open)/Value_open)*100)
 # Replace Inf or NaN with NA (this should not happen)
 plot_df3 = plot_df3 %>% mutate(perc_diff = if_else(is.nan(perc_diff)|is.infinite(perc_diff), NA, perc_diff))
-# Summarise over model configs:
-plot_df4 = plot_df3 %>% group_by(stock, ann_catch, closed_flt, closed_qtr, closed_end_day,
-                                 catch_dist_prop, catch_dist_type) %>% 
-  summarise(perc_diff = median(perc_diff), .groups = "drop")
-
-# Plot:
-
 # Format df:
-plot_df4 = format_df(plot_df4)
-# Plot type tile
-plot_df4 = plot_df4 %>%
-  mutate(x_var = interaction(closed_flt, sep = " | "),
-         y_var = interaction(closed_end_day, catch_dist_prop, sep = " | "))
+plot_df3 = format_df(plot_df3)
 
 # Make plot:
-p3 = ggplot(data = plot_df4, aes(x = x_var, y = y_var, fill = perc_diff)) +
-  geom_tile() +
-  geom_text(aes(label = sprintf("%.1f", perc_diff),
-                colour = after_scale(
-                  ifelse(farver::decode_colour(fill, "rgb", to = "hcl")[, "l"] > 55,
-                         "black", "white"))),
-            size = 3) +
-  scale_fill_viridis_c(name = "% R") +
-  xlab("Closed fleet") + ylab("Number of closed days | % F redistribution") +
-  theme_minimal() +
-  theme(legend.position = "bottom",
-        axis.text.x = element_text(angle = 90, hjust = 1, size = 9),
-        axis.text.y = element_text(size = 9)) +
-  facet_grid2(closed_qtr ~ stock) 
+p3 = my_summ_plot(my_data = plot_df3, var_label = "recruitment")
 ggsave(filename = file.path("figures", "R_mean_perc.png"), plot = p3, 
-       width = 170, height = 170, units = "mm", dpi = 300)
+       width = 190, height = 150, units = "mm", dpi = 300)
 
 # -------------------------------------------------------------------------
 # Plot mean FAA
@@ -373,56 +301,19 @@ plot_df3 = left_join(plot_df2, plot_df1 %>% select(model, stock, type, ann_catch
 plot_df3 = plot_df3 %>% mutate(perc_diff = ((value - Value_open)/Value_open)*100)
 # Replace Inf or NaN with NA (this should not happen)
 plot_df3 = plot_df3 %>% mutate(perc_diff = if_else(is.nan(perc_diff)|is.infinite(perc_diff), NA, perc_diff))
-
-# Summarise over model configs:
-plot_df4 = plot_df3 %>% group_by(type, stock, ann_catch, closed_flt, closed_qtr, closed_end_day,
-                                 catch_dist_prop, catch_dist_type) %>% 
-  summarise(perc_diff = median(perc_diff), .groups = "drop")
-
-# Plot:
-
 # Format df:
-plot_df4 = format_df(plot_df4)
-# Plot type tile
-plot_df4 = plot_df4 %>%
-  mutate(x_var = interaction(closed_flt, sep = " | "),
-         y_var = interaction(closed_end_day, catch_dist_prop, sep = " | "))
+plot_df3 = format_df(plot_df3)
 
-# Make plot:
-p4 = ggplot(data = plot_df4 %>% filter(type == "MSY"), aes(x = x_var, y = y_var, fill = perc_diff)) +
-  geom_tile() +
-  geom_text(aes(label = sprintf("%.1f", perc_diff),
-                colour = after_scale(
-                  ifelse(farver::decode_colour(fill, "rgb", to = "hcl")[, "l"] > 55,
-                         "black", "white"))),
-            size = 3) +
-  scale_fill_viridis_c(name = "% MSY") +
-  xlab("Closed fleet") + ylab("Number of closed days | % F redistribution") +
-  theme_minimal() +
-  theme(legend.position = "bottom",
-        axis.text.x = element_text(angle = 90, hjust = 1, size = 9),
-        axis.text.y = element_text(size = 9)) +
-  facet_grid2(closed_qtr ~ stock) 
+# Make plot MSY:
+p4 = my_summ_plot(my_data = plot_df3 %>% filter(type == "MSY"), var_label = "MSY")
 ggsave(filename = file.path("figures", "MSY_perc.png"), plot = p4, 
-       width = 170, height = 170, units = "mm", dpi = 300)
+       width = 190, height = 150, units = "mm", dpi = 300)
+
 
 # Make plot SSB_MSY:
-p5 = ggplot(data = plot_df4 %>% filter(type == "SSB_MSY"), aes(x = x_var, y = y_var, fill = perc_diff)) +
-  geom_tile() +
-  geom_text(aes(label = sprintf("%.1f", perc_diff),
-                colour = after_scale(
-                  ifelse(farver::decode_colour(fill, "rgb", to = "hcl")[, "l"] > 55,
-                         "black", "white"))),
-            size = 3) +
-  scale_fill_viridis_c(name = expression("% "*SSB[MSY])) +
-  xlab("Closed fleet") + ylab("Number of closed days | % F redistribution") +
-  theme_minimal() +
-  theme(legend.position = "bottom",
-        axis.text.x = element_text(angle = 90, hjust = 1, size = 9),
-        axis.text.y = element_text(size = 9)) +
-  facet_grid2(closed_qtr ~ stock) 
+p5 = my_summ_plot(my_data = plot_df3 %>% filter(type == "SSB_MSY"), var_label = "SSB at MSY")
 ggsave(filename = file.path("figures", "SSBMSY_perc.png"), plot = p5, 
-       width = 170, height = 170, units = "mm", dpi = 300)
+       width = 190, height = 150, units = "mm", dpi = 300)
 
 # -------------------------------------------------------------------------
 # Plot SSB/SSB_MSY final projection year
@@ -449,38 +340,13 @@ plot_df3 = left_join(plot_df2, plot_df1 %>% select(model, stock, ann_catch, Valu
 plot_df3 = plot_df3 %>% mutate(perc_diff = ((Value - Value_open)/Value_open)*100)
 # Replace Inf or NaN with NA (this should not happen)
 plot_df3 = plot_df3 %>% mutate(perc_diff = if_else(is.nan(perc_diff)|is.infinite(perc_diff), NA, perc_diff))
-
-# Summarise over model configs:
-plot_df4 = plot_df3 %>% group_by(type, stock, ann_catch, closed_flt, closed_qtr, closed_end_day,
-                                 catch_dist_prop, catch_dist_type) %>% 
-  summarise(perc_diff = median(perc_diff), .groups = "drop")
-
-# Plot:
-
 # Format df:
-plot_df4 = format_df(plot_df4)
-# Plot type tile
-plot_df4 = plot_df4 %>%
-  mutate(x_var = interaction(closed_flt, sep = " | "),
-         y_var = interaction(closed_end_day, catch_dist_prop, sep = " | "))
+plot_df3 = format_df(plot_df3)
 
-# Make plot SSB/SSB_MSY
-p6 = ggplot(data = plot_df4, aes(x = x_var, y = y_var, fill = perc_diff)) +
-  geom_tile() +
-  geom_text(aes(label = sprintf("%.1f", perc_diff),
-                colour = after_scale(
-                  ifelse(farver::decode_colour(fill, "rgb", to = "hcl")[, "l"] > 55,
-                         "black", "white"))),
-            size = 3) +
-  scale_fill_viridis_c(name = expression("% SSB/"*SSB[MSY])) +
-  xlab("Closed fleet") + ylab("Number of closed days | % F redistribution") +
-  theme_minimal() +
-  theme(legend.position = "bottom",
-        axis.text.x = element_text(angle = 90, hjust = 1, size = 9),
-        axis.text.y = element_text(size = 9)) +
-  facet_grid2(closed_qtr ~ stock) 
+# Make plot:
+p6 = my_summ_plot(my_data = plot_df3, var_label = "SSB/SSB_MSY")
 ggsave(filename = file.path("figures", "SSB_SSBMSY_perc.png"), plot = p6, 
-       width = 170, height = 170, units = "mm", dpi = 300)
+       width = 190, height = 150, units = "mm", dpi = 300)
 
 # -------------------------------------------------------------------------
 # Annual average catch changes:
@@ -496,11 +362,6 @@ Catch_dfa = Catch_df %>% group_by(Fleet_Gr, Year, scen, model) %>%
 Catch_dfa = Catch_dfa %>% group_by(Fleet_Gr, scen, model) %>%
   summarise(Value = mean(Value), .groups = "drop")
 
-# Summarise over model configs:
-Catch_dfa = Catch_dfa %>% group_by(Fleet_Gr, scen) %>%
-  summarise(Value = mean(Value), .groups = "drop")
-
-
 # -------------------------------------------------------------------------
 
 # Add scenario information:
@@ -509,15 +370,15 @@ plot_df = Catch_dfa %>% left_join(scen_df, by = "scen")
 # First, make data frame for None and All closure:
 # Create data frame for "None" fishery closed:
 plot_df1 = plot_df %>% filter(closed_flt == "None") %>% 
-  group_by(scen, stock, ann_catch) %>% 
+  group_by(scen, stock, ann_catch, model) %>% 
   summarise(Value = sum(Value), .groups = "drop")
 # Create data frame for "All" fishery closed:
 plot_df2 = plot_df %>% filter(closed_flt == "All") %>% 
-  group_by(scen, stock, ann_catch, closed_qtr, closed_end_day, catch_dist_prop, catch_dist_type) %>% 
+  group_by(scen, model, stock, ann_catch, closed_qtr, closed_end_day, catch_dist_prop, catch_dist_type) %>% 
   summarise(Value = sum(Value), .groups = "drop")
 # Attach no closure values to closure data.frame:
-plot_df3 = left_join(plot_df2, plot_df1 %>% select(stock, ann_catch, Value) %>% rename(Value_open = Value),
-                     by = c("stock", "ann_catch"))
+plot_df3 = left_join(plot_df2, plot_df1 %>% select(stock, model, ann_catch, Value) %>% rename(Value_open = Value),
+                     by = c("stock", "model", "ann_catch"))
 # Calculate % increase due to closure with respect to no closure scenario:
 plot_df3 = plot_df3 %>% mutate(perc_diff = ((Value - Value_open)/Value_open)*100)
 # Replace Inf or NaN with NA (this should not happen)
@@ -531,8 +392,8 @@ plot_df4 = plot_df %>% filter(closed_flt == "None")
 # Create data frame for "All" fishery closed:
 plot_df5 = plot_df %>% filter(closed_flt == Fleet_Gr)
 # Attach no closure values to closure data.frame:
-plot_df6 = left_join(plot_df5, plot_df4 %>% select(Fleet_Gr, stock, ann_catch, Value) %>% rename(Value_open = Value),
-                     by = c("Fleet_Gr", "stock", "ann_catch"))
+plot_df6 = left_join(plot_df5, plot_df4 %>% select(Fleet_Gr, model, stock, ann_catch, Value) %>% rename(Value_open = Value),
+                     by = c("Fleet_Gr", "stock", "model", "ann_catch"))
 # Calculate % increase due to closure with respect to no closure scenario:
 plot_df6 = plot_df6 %>% mutate(perc_diff = ((Value - Value_open)/Value_open)*100)
 # Replace Inf or NaN with NA (this should not happen)
@@ -542,29 +403,11 @@ plot_df6 = plot_df6 %>% mutate(perc_diff = if_else(is.nan(perc_diff)|is.infinite
 plot_merged = bind_rows(plot_df3, plot_df6)
 # Format df:
 plot_merged = format_df(plot_merged)
-# Plot type tile
-plot_merged = plot_merged %>%
-  mutate(x_var = interaction(closed_flt, sep = " | "),
-         y_var = interaction(closed_end_day, catch_dist_prop, sep = " | "))
 
 # Make plot:
-p7 = ggplot(data = plot_merged, aes(x = x_var, y = y_var, fill = perc_diff)) +
-  geom_tile() +
-  geom_text(aes(label = sprintf("%.1f", perc_diff),
-                colour = after_scale(
-                  ifelse(farver::decode_colour(fill, "rgb", to = "hcl")[, "l"] > 55,
-                         "black", "white"))),
-            size = 3) +
-  scale_fill_viridis_c(name = "% Annual Catch") +
-  xlab("Closed fleet") + ylab("Number of closed days | % F redistribution") +
-  theme_minimal() +
-  theme(legend.position = "bottom",
-        axis.text.x = element_text(angle = 90, hjust = 1, size = 9),
-        axis.text.y = element_text(size = 9)) +
-  facet_grid2(closed_qtr ~ stock) 
+p7 = my_summ_plot(my_data = plot_merged, var_label = "annual catch")
 ggsave(filename = file.path("figures", "AnnCatch_perc.png"), plot = p7, 
-       width = 170, height = 170, units = "mm", dpi = 300)
-
+       width = 190, height = 150, units = "mm", dpi = 300)
 
 # -------------------------------------------------------------------------
 # Average gain in annual catch of open fleets due to PSLS closure:
@@ -575,45 +418,25 @@ plot_df = Catch_dfa %>% left_join(scen_df, by = "scen")
 # First, make data frame for None and All closure:
 # Create data frame for "None" fishery closed:
 plot_df1 = plot_df %>% filter(closed_flt == "None", Fleet_Gr != "PSLS") %>% 
-  group_by(scen, stock, ann_catch) %>% 
+  group_by(scen, model, stock, ann_catch) %>% 
   summarise(Value = sum(Value), .groups = "drop")
 # Create data frame for "All" fishery closed:
 plot_df2 = plot_df %>% filter(closed_flt == "PSLS", Fleet_Gr != "PSLS") %>% 
-  group_by(scen, stock, ann_catch, closed_qtr, closed_end_day, catch_dist_prop, catch_dist_type) %>% 
+  group_by(scen, stock, model, ann_catch, closed_qtr, closed_end_day, catch_dist_prop, catch_dist_type) %>% 
   summarise(Value = sum(Value), .groups = "drop")
 # Attach no closure values to closure data.frame:
-plot_df3 = left_join(plot_df2, plot_df1 %>% select(stock, ann_catch, Value) %>% rename(Value_open = Value),
-                     by = c("stock", "ann_catch"))
+plot_df3 = left_join(plot_df2, plot_df1 %>% select(stock, model, ann_catch, Value) %>% rename(Value_open = Value),
+                     by = c("stock", "model", "ann_catch"))
 # Calculate % increase due to closure with respect to no closure scenario:
 plot_df3 = plot_df3 %>% mutate(perc_diff = ((Value - Value_open)/Value_open)*100)
 # Replace Inf or NaN with NA (this should not happen)
 plot_df3 = plot_df3 %>% mutate(perc_diff = if_else(is.nan(perc_diff)|is.infinite(perc_diff), NA, perc_diff))
 # Add closure type:
 plot_df3 = plot_df3 %>% mutate(closed_flt = "All")
-
 # Format df:
 plot_df4 = format_df(plot_df3)
-# Plot type tile
-plot_df4 = plot_df4 %>%
-  mutate(x_var = interaction(closed_flt, sep = " | "),
-         y_var = interaction(closed_end_day, catch_dist_prop, sep = " | "))
 
 # Make plot:
-p8 = ggplot(data = plot_df4, aes(x = x_var, y = y_var, fill = perc_diff)) +
-  geom_tile() +
-  geom_text(aes(label = sprintf("%.1f", perc_diff),
-                colour = after_scale(
-                  ifelse(farver::decode_colour(fill, "rgb", to = "hcl")[, "l"] > 55,
-                         "black", "white"))),
-            size = 3) +
-  scale_fill_viridis_c(name = "% Annual Catch (All excluding PSLS)") +
-  xlab("Closed fleet") + ylab("Number of closed days | % F redistribution") +
-  theme_minimal() +
-  theme(legend.position = "bottom",
-        axis.title.x = element_blank(),
-        axis.text.x = element_blank(),
-        axis.ticks.x = element_blank(),
-        axis.text.y = element_text(size = 9)) +
-  facet_grid2(closed_qtr ~ stock) 
+p8 = my_summ_plot(my_data = plot_df4, var_label = "annual catch (All fleets excluding PSLS)", remove_x = TRUE)
 ggsave(filename = file.path("figures", "AnnCatch_open_perc.png"), plot = p8, 
-       width = 170, height = 170, units = "mm", dpi = 300)
+       width = 190, height = 150, units = "mm", dpi = 300)

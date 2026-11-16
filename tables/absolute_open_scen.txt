@@ -1,11 +1,11 @@
-|            Variable             |    Fleet group     |   BET   |   SKJ   |   YFT   |
-|:-------------------------------:|:------------------:|:-------:|:-------:|:-------:|
-|     SSB (end of projection)     |         -          | 655,993 | 226,638 | 939,200 |
-|       Average recruitment       |         -          | 10,213  | 196,271 | 14,417  |
-|     MSY (end of projection)     |         -          | 96,855  | 200,492 | 119,488 |
-|   SSB_MSY (end of projection)   |         -          | 377,378 | 323,406 | 672,910 |
-| SSB/SSB_MSY (end of projection) |         -          |   1.7   |  0.88   |   1.4   |
-|      Average annual Catch       |        All         | 73,011  | 220,000 | 110,000 |
-|      Average annual Catch       |         LL         | 46,910  |   222   | 19,378  |
-|      Average annual Catch       |        PSLS        | 12,064  | 205,000 | 40,029  |
-|      Average annual Catch       | All excluding PSLS | 60,947  | 15,000  | 69,971  |
+|            Variable             |    Fleet group     |             BET             |             SKJ              |              YFT              |
+|:-------------------------------:|:------------------:|:---------------------------:|:----------------------------:|:-----------------------------:|
+|     SSB (end of projection)     |         -          | 655,993 (535,186 - 789,515) | 226,638 (51,430 - 1,381,999) | 939,200 (713,292 - 1,259,790) |
+|       Average recruitment       |         -          |   10,213 (5,953 - 21,797)   | 196,271 (133,871 - 314,216)  |    14,417 (9,587 - 23,240)    |
+|     MSY (end of projection)     |         -          |  96,855 (90,290 - 128,232)  | 200,492 (189,024 - 289,757)  |  119,488 (105,675 - 153,435)  |
+|   SSB_MSY (end of projection)   |         -          | 377,378 (297,773 - 554,462) | 323,406 (138,264 - 690,651)  |  672,910 (555,403 - 881,610)  |
+| SSB/SSB_MSY (end of projection) |         -          |      1.7 (1.16 - 2.46)      |      0.88 (0.2 - 2.59)       |       1.4 (0.91 - 2.1)        |
+|      Average annual Catch       |        All         |           73,011            |           220,000            |            110,000            |
+|      Average annual Catch       |         LL         |           46,910            |             222              |            19,378             |
+|      Average annual Catch       |        PSLS        |           12,064            |           205,000            |            40,029             |
+|      Average annual Catch       | All excluding PSLS |           60,947            |            15,000            |            69,971             |
