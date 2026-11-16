@@ -212,8 +212,8 @@ ggsave(filename = file.path("figures", "ex_F_redist.png"), plot = p3,
 # Make Gantt diagram projections
 
 diag_df = data.frame(Stock = c(rep("BET", times = 3), rep("SKJ", times = 3), rep("YFT", times = 3)),
-                     Type = rep(c("End of assessment in SS3", "Projections in SS3 (observed catch)",
-                                  "Projections in DM (catch- or F-based)"), times = 3),
+                     Type = rep(c("End of assessment", "Projections in SS3 (observed catch)",
+                                  "Projections in DM (catch- or F-based) and SS3 (catch-based)"), times = 3),
                      start  = as.Date(c(
                        "2018-01-01", "2024-01-01", "2025-01-01",
                        "2018-01-01", "2021-01-01", "2025-01-01",
@@ -243,4 +243,4 @@ p1 = ggplot(diag_df) +
         panel.grid.minor.x = element_blank()) +
   guides(colour = guide_legend(nrow = 3, override.aes = list(linewidth = 5))) 
 ggsave(filename = file.path("figures", "ex_proj_diag.png"), plot = p1, 
-       width = 170, height = 120, units = "mm", dpi = 300)
+       width = 190, height = 120, units = "mm", dpi = 300)
