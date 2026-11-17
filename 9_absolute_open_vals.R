@@ -164,6 +164,11 @@ Catch_merged = Catch_merged %>% left_join(scen_df, by = "scen")
 # Over model configs:
 Catch_merged = Catch_merged %>% group_by(stock, Fleet_Gr) %>%
   summarise(Value = round(median(Value)), .groups = "drop")
+
+# Rename fleet labels
+Catch_merged = Catch_merged |> mutate(Fleet_Gr = if_else(Fleet_Gr == "All", "All fleets", Fleet_Gr))
+Catch_merged = Catch_merged |> mutate(Fleet_Gr = if_else(Fleet_Gr == "PSLS", "FAD", Fleet_Gr))
+
 # Rename:
 tab6 = Catch_merged %>% rename("Fleet group" = Fleet_Gr) %>% 
   mutate(Variable = "Average annual Catch",
@@ -186,7 +191,7 @@ Catch_merged = Catch_merged %>% group_by(stock) %>%
   summarise(Value = round(median(Value)), .groups = "drop")
 # Rename:
 tab7 = Catch_merged %>% mutate(Variable = "Average annual Catch",
-                               "Fleet group" = "All excluding PSLS",
+                               "Fleet group" = "All fleets excluding FAD",
                                Quant = format(round(Value), big.mark = ",", scientific = FALSE, trim = TRUE, drop0trailing = TRUE)) %>% 
   select(c("stock", "Variable", "Fleet group", "Quant"))
 

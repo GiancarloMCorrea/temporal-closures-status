@@ -12,6 +12,9 @@ set_theme(theme_bw())
 source("2_set_params.R")
 source("code/aux_functions.R")
 
+# Include closure of All fleets in figures?
+remove_all = TRUE
+
 # Read scenarios:
 scen_df = readRDS(file.path("inputs", "scen_df.rds"))
 
@@ -61,7 +64,7 @@ plot_df3 = plot_df3 %>% mutate(perc_diff = ((Value - Value_open)/Value_open)*100
 # Replace Inf or NaN with NA (this should not happen)
 plot_df3 = plot_df3 %>% mutate(perc_diff = if_else(is.nan(perc_diff)|is.infinite(perc_diff), NA, perc_diff))
 # Format df:
-plot_df3 = format_df(plot_df3)
+plot_df3 = format_df(plot_df3, remove_all = remove_all)
 
 # Make plot:
 p1 = my_summ_plot(my_data = plot_df3, var_label = "spawning biomass")
@@ -226,62 +229,6 @@ ggsave(filename = file.path("figures", "R_mean_perc.png"), plot = p3,
        width = 190, height = 150, units = "mm", dpi = 300)
 
 # -------------------------------------------------------------------------
-# Plot mean FAA
-
-# # Read output
-# FAA_df = readRDS(file.path(dir_output, "FAA_merged.RDS"))
-# 
-# # Sum FAA per year and then average over years:
-# plot_df = FAA_df %>% group_by(Year, scen, model) %>% 
-#   summarise(Value = sum(Value), .groups = "drop") %>% # now calculate average F over years
-#   group_by(scen, model) %>% summarise(Value = mean(Value), .groups = "drop")
-# # Add scenario information:
-# plot_df = plot_df %>% left_join(scen_df, by = "scen")
-# 
-# # First, create data frame for "None" fishery closed:
-# plot_df1 = plot_df %>% filter(closed_flt == "None")
-# 
-# # Second, create data frame for some kind of closure:
-# plot_df2 = plot_df %>% filter(closed_flt != "None")
-# 
-# # Attach no closure values to closure data.frame:
-# plot_df3 = left_join(plot_df2, plot_df1 %>% select(model, stock, ann_catch, Value) %>% rename(Value_open = Value),
-#                      by = c("model", "stock", "ann_catch"))
-# # Calculate % increase due to closure with respect to no closure scenario:
-# plot_df3 = plot_df3 %>% mutate(perc_diff = ((Value - Value_open)/Value_open)*100)
-# # Replace Inf or NaN with NA (this should not happen)
-# plot_df3 = plot_df3 %>% mutate(perc_diff = if_else(is.nan(perc_diff)|is.infinite(perc_diff), NA, perc_diff))
-# # Summarise over model configs:
-# plot_df4 = plot_df3 %>% group_by(stock, ann_catch, closed_flt, closed_qtr, closed_end_day,
-#                                  catch_dist_prop, catch_dist_type) %>% 
-#   summarise(perc_diff = median(perc_diff), .groups = "drop")
-# 
-# # Plot:
-# 
-# # Format df:
-# plot_df4 = format_df(plot_df4)
-# # Plot type tile
-# plot_df4 = plot_df4 %>%
-#   mutate(x_var = interaction(closed_flt, sep = " | "),
-#          y_var = interaction(closed_end_day, catch_dist_prop, sep = " | "))
-# 
-# # Make plot:
-# p4 = ggplot(data = plot_df4, aes(x = x_var, y = y_var, fill = perc_diff)) +
-#   geom_tile() +
-#   geom_text(aes(label = sprintf("%.1f", perc_diff)),
-#             size = 3,
-#             colour = "black") +
-#   scale_fill_viridis_c(name = "% F difference") +
-#   xlab("Closed fleet") + ylab("Number of closed days | % catch redistribution") +
-#   theme_minimal() +
-#   theme(legend.position = "bottom",
-#         axis.text.x = element_text(angle = 90, hjust = 1, size = 9),
-#         axis.text.y = element_text(size = 9)) +
-#   facet_grid2(closed_qtr ~ stock) 
-# ggsave(filename = file.path("figures", "F_mean_perc.png"), plot = p4, 
-#        width = 170, height = 170, units = "mm", dpi = 300)
-
-# -------------------------------------------------------------------------
 # Plot SSB_MSY and MSY final projection year
 
 # Add scenario information:
@@ -432,11 +379,11 @@ plot_df3 = plot_df3 %>% mutate(perc_diff = ((Value - Value_open)/Value_open)*100
 # Replace Inf or NaN with NA (this should not happen)
 plot_df3 = plot_df3 %>% mutate(perc_diff = if_else(is.nan(perc_diff)|is.infinite(perc_diff), NA, perc_diff))
 # Add closure type:
-plot_df3 = plot_df3 %>% mutate(closed_flt = "All")
+plot_df3 = plot_df3 %>% mutate(closed_flt = "Rest")
 # Format df:
 plot_df4 = format_df(plot_df3)
 
 # Make plot:
-p8 = my_summ_plot(my_data = plot_df4, var_label = "annual catch (All fleets excluding PSLS)", remove_x = TRUE)
+p8 = my_summ_plot(my_data = plot_df4, var_label = "annual catch (All fleets excluding FAD)", remove_x = TRUE)
 ggsave(filename = file.path("figures", "AnnCatch_open_perc.png"), plot = p8, 
        width = 190, height = 150, units = "mm", dpi = 300)

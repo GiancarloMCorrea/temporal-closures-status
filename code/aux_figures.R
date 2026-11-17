@@ -98,6 +98,8 @@ Proj_Catch = ForeCatch_SS %>% filter(Year == 1) %>% # only first year is needed
   group_by(stock, Seas, Fleet_Gr) %>%
   summarise(Catch = sum(Catch), .groups = "drop")
 Proj_Catch = Proj_Catch %>% mutate(Seas = factor(Seas), Fleet_Gr = factor(Fleet_Gr))
+# Rename fleets:
+Proj_Catch = Proj_Catch |> mutate(Fleet_Gr = if_else(Fleet_Gr == "PSLS", "FAD", Fleet_Gr))
 
 p1 = ggplot(data = Proj_Catch) +
   geom_bar(aes(x = Seas, y = Catch*1e-03, fill = Fleet_Gr), position = "stack", stat = "identity") +

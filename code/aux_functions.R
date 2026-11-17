@@ -157,10 +157,17 @@ BH_fun = function(R_0, SSB_0, h_par, SSB_val) {
 
 # -------------------------------------------------------------------------
 # Format DF for plotting:
-format_df = function(my_df) {
+format_df = function(my_df, remove_all = TRUE) {
+  
+  if(remove_all) {
+    my_df = my_df |> filter(!(closed_flt %in% "All"))
+  }
+  
+  # Rename PSLS to FAD:
+  my_df = my_df |> mutate(closed_flt = if_else(closed_flt == "PSLS", "FAD", closed_flt))
   
   # Redistribution as percentage:
-  my_df = my_df %>% mutate(catch_dist_prop = catch_dist_prop*100, "%")
+  my_df = my_df %>% mutate(catch_dist_prop = catch_dist_prop*100)
   # Filter redistribution type:
   my_df = my_df %>% filter(catch_dist_type %in% c(NA, "year"))
   # Make factor variables:

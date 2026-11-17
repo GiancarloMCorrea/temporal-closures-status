@@ -1,10 +1,10 @@
 |     SS3 Fleet      |                        Description                        | Fleet Group |
 |:------------------:|:---------------------------------------------------------:|:-----------:|
-|   1_PS_ESFR_6585   |           Purse-seine fishery from 1964 to 1985           |     PS      |
-|   2_PS_ESFR_8690   |           Purse-seine fishery from 1986 to 1990           |     PS      |
-| 3_PS_ESFR_FS_9122  |   Purse-seine fishery targeting free-schools from 1991    |    PSFS     |
-| 4_PS_ESFR_FOB_9122 |      Purse-seine fishery operating on FADs from 1991      |    PSLS     |
-| 5_BB_PS_Ghana_6522 | Ghana purse-seine or baitboat fisheries operating on FADs |    PSLS     |
+|   1_PS_ESFR_6585   |           Purse seine fishery from 1964 to 1985           |     PS      |
+|   2_PS_ESFR_8690   |           Purse seine fishery from 1986 to 1990           |     PS      |
+| 3_PS_ESFR_FS_9122  |   Purse seine fishery targeting free-schools from 1991    |    PSFS     |
+| 4_PS_ESFR_FOB_9122 |      Purse seine fishery operating on FADs from 1991      |     FAD     |
+| 5_BB_PS_Ghana_6522 | Ghana purse seine or baitboat fisheries operating on FADs |     FAD     |
 |  6_BB_area2_Sdak   |               Baitboat fishery South Dakar                |     BB      |
 |  7_BB_DAKAR_6280   |      Baitboat fishery North Dakar from 1962 to 1980       |     BB      |
 |  8_BB_DAKAR_8122   |          Baitboat fishery North Dakar from 1981           |     BB      |
@@ -17,5 +17,5 @@
 |   15_Other_LL_S    |               Other longline fishery South                |     LL      |
 |    16_HL_Braz_N    |                  Brazil handline fishery                  |     OTH     |
 |      17_US_RR      |        RR West Atlantic USA, Canada, UK Sta Helena        |     OTH     |
-|     18_PS_WEST     |    Purse-seine fishery West Atlantic (USA, Venezuela)     |     OTH     |
+|     18_PS_WEST     |    Purse seine fishery West Atlantic (USA, Venezuela)     |     OTH     |
 |     19_OTH_OTH     |                      Other fisheries                      |     OTH     |

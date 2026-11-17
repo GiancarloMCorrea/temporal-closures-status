@@ -135,7 +135,7 @@ ggsave(filename = file.path("figures", "explore_Fval_ann.png"), plot = p2,
 # IMPORTANT: SS_projections.R should be run before this
 
 # Path where models are saved:
-shr_path = "C:/Use/OneDrive - AZTI/General - MSE_TROPIC_ICCAT/SS3_outputs/Grids3Species"
+shr_path = "C:/Users/gmoron/OneDrive - AZTI/General - MSE_TROPIC_ICCAT/SS3_outputs/Grids3Species"
 
 # Read SS data files:
 bet_dat = SS_readdat(file = file.path(shr_path, "BET", vec_mod["BET"], "M0.32_h0.8_PS", "data.ss"), verbose = FALSE)
@@ -161,6 +161,8 @@ plot_df = merged_df %>% filter(year >= 1991) # remove PS fleet before 1990
 # Aggregate by fleet gr:
 plot_df = plot_df %>% group_by(year, fleet_gr, stock) %>%
   summarise(catch = sum(catch)/1000, .groups = "drop")
+# Rename fleet names:
+plot_df = plot_df |> mutate(fleet_gr = if_else(fleet_gr == "PSLS", "FAD", fleet_gr))
 
 # Make plot:
 p1 = ggplot(data = plot_df, aes(x = factor(year), y = catch, fill = factor(fleet_gr))) +
