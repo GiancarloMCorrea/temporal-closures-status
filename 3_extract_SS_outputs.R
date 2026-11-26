@@ -107,8 +107,6 @@ for(s in seq_along(stock_vec)) {
     tmp_dat = left_join(data.frame(Fleet = 1:mymod$nfishfleets), tmp_dat, by = "Fleet") %>% 
       mutate(Obs = if_else(is.na(Obs), 0, Obs)) %>% arrange(Fleet)
     tmp_vec = tmp_dat %>% pull(Obs)
-    # Status quo annual catch:
-    save_ss_input$ann_catch_sq = sum(tmp_vec)
     # Proportion by fleet:
     save_ss_input$catch_flt_prop = tmp_vec/sum(tmp_vec)
     

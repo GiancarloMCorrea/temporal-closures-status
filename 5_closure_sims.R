@@ -10,7 +10,7 @@ source("code/aux_functions.R")
 # This script should be run in two steps: 
 # 1) open scenarios: use daily catch patterns --> produce F per fleet/time step 
 # 2) closure scenarios: use F per fleet/time step produced in step 1 and redistribute Fs based on scenario
-scen_group = "closure" # 'open', 'closure'
+scen_group = "open" # 'open', 'closure'
 
 # -------------------------------------------------------------------------
 
@@ -19,6 +19,7 @@ dir.create(file.path("sims", scen_group, "SSB"), showWarnings = FALSE, recursive
 dir.create(file.path("sims", scen_group, "R"), showWarnings = FALSE)
 dir.create(file.path("sims", scen_group, "TotB"), showWarnings = FALSE)
 dir.create(file.path("sims", scen_group, "F"), showWarnings = FALSE)
+dir.create(file.path("sims", scen_group, "juvF"), showWarnings = FALSE)
 dir.create(file.path("sims", scen_group, "predC"), showWarnings = FALSE)
 dir.create(file.path("sims", scen_group, "MSY"), showWarnings = FALSE)
 dir.create(file.path("sims", scen_group, "pass"), showWarnings = FALSE)
@@ -30,11 +31,11 @@ scen_df = readRDS(file.path("inputs", "scen_df.rds"))
 # Subset scenarios:
 if(scen_group == "open") { 
   sub_scen_df = scen_df %>% filter(closed_flt == "None") 
-  n_cores = 3 # parallel
+  n_cores = 5 # parallel
 }
 if(scen_group == "closure") {
   sub_scen_df = scen_df %>% filter(closed_flt != "None")
-  n_cores = 10 # depends on No. cores
+  n_cores = 12 # depends on No. cores
 }
 
 # -------------------------------------------------------------------------
@@ -56,7 +57,7 @@ trash = future_lapply(sub_scen_df$scen, function(i_scen) {
   c_days = c(start = this_scen$closed_str_day, end = this_scen$closed_end_day) # start and end closure day (ignored if c_fleet == 'none')
   c_dist_prop = this_scen$catch_dist_prop # catch redistribution proportion: 0-1 (ignored if c_fleet == 'none')
   c_dist_type = this_scen$catch_dist_type # catch redistribution type: 'quarter' or 'year' (ignored if c_fleet == 'none')
-  ann_catch_type = this_scen$ann_catch # 'status-quo' or 'msy'
+  ann_catch_type = this_scen$ann_catch # 'status-quo' or 'msy' or 'tac'
   
   # -------------------------------------------------------------------------
   # Load input data for selected stock:
@@ -88,6 +89,7 @@ trash = future_lapply(sub_scen_df$scen, function(i_scen) {
   save_R = list()
   save_TotB = list()
   save_F = list()
+  save_juvF = list()
   save_predC = list()
   save_MSY = list()
   save_pass = list()
@@ -112,18 +114,19 @@ trash = future_lapply(sub_scen_df$scen, function(i_scen) {
       array_F = xtabs(Value ~ Fleet + Year + Quarter + Day, data = open_res_mod)
     }
     
+    # Select starting annual catch:
+    if(ann_catch_type == 'status-quo') ann_catch = sq_vec[[stock_name]]
+    if(ann_catch_type == 'tac') ann_catch = tac_vec[[stock_name]]
+    
+    # Find index year:
+    ann_catch = ann_catch |> mutate(Yr_i = Yr - min(Yr) + 1)
+    
     # For testing:
     # list2env(save_ss_input, envir = .GlobalEnv)
     
     # Do processing
     with(save_ss_input, {
-    
-      # Select starting annual catch:
-      if(ann_catch_type == 'status-quo') ann_catch = ann_catch_sq
-      if(ann_catch_type == 'msy') ann_catch = MSY
-      if(ann_catch_type == 'tac') ann_catch = tac_vec[stock_name]
-      if(ann_catch_type == 'tac-over') ann_catch = tac_vec[stock_name]*1.25 # increase in TAC
-      
+
       # Construct projected catch (tons) matrix: per fleet, quarter, day
       # No need to do it year-specific since catch patterns will be the same over years
       # Only used for No-closure scenarios
@@ -134,7 +137,7 @@ trash = future_lapply(sub_scen_df$scen, function(i_scen) {
       # For no-closure scenarios (catch based):
       if(c_fleet == 'None') { # no closure
         for(f in 1:n_fleets) {
-          quarter_catch = ann_catch*catch_flt_prop[f]*catch_flt_seas_prop[,f] 
+          quarter_catch = catch_flt_prop[f]*catch_flt_seas_prop[,f] 
           for(q in 1:n_qtrs) {
         
               # Calculate catch per quarter:
@@ -248,6 +251,8 @@ trash = future_lapply(sub_scen_df$scen, function(i_scen) {
       tol_outer <- 1e-7    # convergence tolerance on F-at-age (absolute)
       
       for(y in 1:n_yrs) {
+        yr_ann_catch = ann_catch |> filter(Yr_i == y) |> pull(Catch)
+        
         for(q in 1:n_qtrs) {
           for(d in 1:n_days_qtr) {
             
@@ -264,7 +269,7 @@ trash = future_lapply(sub_scen_df$scen, function(i_scen) {
                 F_d_mat_prev <- F_d_mat   # snapshot BEFORE this pass updates anything
                 for (f in 1:n_fleets) {
                   sel_f <- sel_at_age[f,d,]
-                  target_catch <- fleet_catch_proj[f,q,d]
+                  target_catch <- fleet_catch_proj[f,q,d] * yr_ann_catch
                   wt_f <- wt_at_age_flt[f,d,]
                   if (target_catch > 0) {
                     f_lo <- 0; f_hi <- 0.1
@@ -347,14 +352,15 @@ trash = future_lapply(sub_scen_df$scen, function(i_scen) {
       } # year loop
       
       # Determine if last year catch is equal to specified TAC:
-      pred_TAC = sum(predC_track[,n_yrs,,])
-    
+      pred_TAC = apply(predC_track, 2, sum)
+      vec_ann_catch = ann_catch |> pull(Catch)
+      
       # Return inside with:
       list(N_track = N_track,
            F_track = F_track, # fleet x years x quarters x days
            FAA_track = FAA_track,
            predC_track = predC_track,
-           pass_check = if_else(ann_catch - pred_TAC < 1, TRUE, FALSE) # ann catch should be equal or larger than pred TAC
+           pass_check = if_else(max(abs(vec_ann_catch - pred_TAC)) < 1, TRUE, FALSE) # ann catch should be equal or larger than pred TAC
            )
       
     }) -> results_m # with
@@ -460,6 +466,13 @@ trash = future_lapply(sub_scen_df$scen, function(i_scen) {
     colnames(F_df) = c("Fleet", "Year", "Quarter", "Day", "Value")
     save_F[[m]] = F_df %>% mutate(scen = i_scen, model = save_ss_input$mod_name) 
     
+    # juvenile F (selected in set params script):
+    juvF_df = as.data.frame(as.table(apply(results_m$FAA_track, c(1, 4), sum), stringsAsFactors = FALSE))
+    colnames(juvF_df) = c("Year", "Age", "Value")
+    juvF_df = juvF_df |> filter(Age %in% juv_ages) |> group_by(Year) |> 
+      summarise(Value = sum(Value), .groups = "drop")
+    save_juvF[[m]] = juvF_df %>% mutate(scen = i_scen, model = save_ss_input$mod_name) 
+    
     # pred Catch format:
     predC_df = as.data.frame(as.table(results_m$predC_track), stringsAsFactors = FALSE) %>% 
       mutate(across(where(is.character), as.integer)) 
@@ -487,6 +500,7 @@ trash = future_lapply(sub_scen_df$scen, function(i_scen) {
   save_R = bind_rows(save_R)
   save_TotB = bind_rows(save_TotB)
   save_F = bind_rows(save_F)
+  save_juvF = bind_rows(save_juvF)
   save_predC = bind_rows(save_predC)
   save_MSY = bind_rows(save_MSY)
   save_pass = bind_rows(save_pass)
@@ -496,6 +510,7 @@ trash = future_lapply(sub_scen_df$scen, function(i_scen) {
   saveRDS(save_R, file = file.path("sims", scen_group, "R", paste0("sim_", i_scen, ".RDS")), compress = "xz")
   saveRDS(save_TotB, file = file.path("sims", scen_group, "TotB", paste0("sim_", i_scen, ".RDS")), compress = "xz")
   if(scen_group == "open") saveRDS(save_F, file = file.path("sims", scen_group, "F", paste0("sim_", i_scen, ".RDS")), compress = "xz")
+  saveRDS(save_juvF, file = file.path("sims", scen_group, "juvF", paste0("sim_", i_scen, ".RDS")), compress = "xz")
   saveRDS(save_predC, file = file.path("sims", scen_group, "predC", paste0("sim_", i_scen, ".RDS")), compress = "xz")
   saveRDS(save_MSY, file = file.path("sims", scen_group, "MSY", paste0("sim_", i_scen, ".RDS")), compress = "xz")
   if(scen_group == "open") saveRDS(save_pass, file = file.path("sims", scen_group, "pass", paste0("sim_", i_scen, ".RDS")))
