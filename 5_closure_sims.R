@@ -10,7 +10,7 @@ source("code/aux_functions.R")
 # This script should be run in two steps: 
 # 1) open scenarios: use daily catch patterns --> produce F per fleet/time step 
 # 2) closure scenarios: use F per fleet/time step produced in step 1 and redistribute Fs based on scenario
-scen_group = "open" # 'open', 'closure'
+scen_group = "closure" # 'open', 'closure'
 
 # -------------------------------------------------------------------------
 
@@ -74,12 +74,16 @@ trash = future_lapply(sub_scen_df$scen, function(i_scen) {
   if(scen_group == "closure") {
     open_res = readRDS(file.path("sims", "open", "F",
                                 paste0("sim_",
-                                             scen_df %>% filter(stock == stock_name, closed_flt == "None") %>% pull(scen),
+                                             scen_df %>% filter(stock == stock_name, 
+                                                                ann_catch == ann_catch_type,
+                                                                closed_flt == "None") %>% pull(scen),
                                              ".rds"
                                 ) ) )
     pass_df = readRDS(file.path("sims", "open", "pass",
                                 paste0("sim_",
-                                       scen_df %>% filter(stock == stock_name, closed_flt == "None") %>% pull(scen),
+                                       scen_df %>% filter(stock == stock_name, 
+                                                          ann_catch == ann_catch_type,
+                                                          closed_flt == "None") %>% pull(scen),
                                        ".rds"
                                 ) ) )
   }
