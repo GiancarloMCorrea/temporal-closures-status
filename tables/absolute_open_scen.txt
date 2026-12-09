@@ -1,11 +1,31 @@
-|            Variable             |       Fleet group        |             BET             |             SKJ              |              YFT              |
-|:-------------------------------:|:------------------------:|:---------------------------:|:----------------------------:|:-----------------------------:|
-|     SSB (end of projection)     |            -             | 655,993 (535,186 - 789,515) | 226,638 (51,430 - 1,381,999) | 939,200 (713,292 - 1,259,790) |
-|       Average recruitment       |            -             |   10,213 (5,953 - 21,797)   | 196,271 (133,871 - 314,216)  |    14,417 (9,587 - 23,240)    |
-|     MSY (end of projection)     |            -             |  96,855 (90,290 - 128,232)  | 200,492 (189,024 - 289,757)  |  119,488 (105,675 - 153,435)  |
-|   SSB_MSY (end of projection)   |            -             | 377,378 (297,773 - 554,462) | 323,406 (138,264 - 690,651)  |  672,910 (555,403 - 881,610)  |
-| SSB/SSB_MSY (end of projection) |            -             |      1.7 (1.16 - 2.46)      |      0.88 (0.2 - 2.59)       |       1.4 (0.91 - 2.1)        |
-|      Average annual Catch       |        All fleets        |           73,011            |           220,000            |            110,000            |
-|      Average annual Catch       |            LL            |           46,910            |             222              |            19,378             |
-|      Average annual Catch       |           FAD            |           12,064            |           205,000            |            40,029             |
-|      Average annual Catch       | All fleets excluding FAD |           60,947            |            15,000            |            69,971             |
+| Stock |            Variable             |        Fleet group        |          Status-quo           |              TAC              |
+|:-----:|:-------------------------------:|:-------------------------:|:-----------------------------:|:-----------------------------:|
+|  BET  |     SSB (end of projection)     |             -             |  749,197 (652,563 - 857,266)  |  507,503 (352,080 - 688,210)  |
+|  BET  |       Average recruitment       |             -             |    10,445 (6,149 - 21,987)    |    10,110 (5,836 - 21,699)    |
+|  BET  |     MSY (end of projection)     |             -             |   82,991 (75,954 - 112,049)   |   85,797 (80,065 - 114,810)   |
+|  BET  |   SSB_MSY (end of projection)   |             -             |  383,414 (297,932 - 566,582)  |  383,210 (298,553 - 564,662)  |
+|  BET  | SSB/SSB_MSY (end of projection) |             -             |       1.92 (1.4 - 2.69)       |       1.28 (0.75 - 2.1)       |
+|  BET  | Juvenile F (end of projection)  |             -             |      0.68 (0.44 - 0.85)       |      1.34 (0.76 - 2.01)       |
+|  BET  |      Average annual Catch       |        All fleets         |            55,000             |            85,000             |
+|  BET  |      Average annual Catch       |            LL             |            24,895             |            38,474             |
+|  BET  |      Average annual Catch       |           dFAD            |            13,858             |            21,416             |
+|  BET  |      Average annual Catch       | All fleets excluding dFAD |            41,142             |            63,584             |
+|  SKJ  |     SSB (end of projection)     |             -             | 292,844 (82,556 - 1,443,494)  |               -               |
+|  SKJ  |       Average recruitment       |             -             |  195,695 (136,070 - 313,775)  |               -               |
+|  SKJ  |     MSY (end of projection)     |             -             |  201,724 (189,279 - 290,426)  |               -               |
+|  SKJ  |   SSB_MSY (end of projection)   |             -             |  326,672 (140,011 - 694,318)  |               -               |
+|  SKJ  | SSB/SSB_MSY (end of projection) |             -             |      1.01 (0.34 - 2.69)       |               -               |
+|  SKJ  |      Average annual Catch       |        All fleets         |            212,800            |               -               |
+|  SKJ  |      Average annual Catch       |            LL             |              173              |               -               |
+|  SKJ  |      Average annual Catch       |           dFAD            |            189,834            |               -               |
+|  SKJ  |      Average annual Catch       | All fleets excluding dFAD |            22,966             |               -               |
+|  YFT  |     SSB (end of projection)     |             -             | 686,196 (368,255 - 1,072,566) | 904,446 (659,427 - 1,237,403) |
+|  YFT  |       Average recruitment       |             -             |    14,103 (9,226 - 22,933)    |    14,367 (9,532 - 23,195)    |
+|  YFT  |     MSY (end of projection)     |             -             |  119,086 (103,212 - 151,667)  |  116,217 (102,603 - 149,385)  |
+|  YFT  |   SSB_MSY (end of projection)   |             -             |  679,632 (563,236 - 884,728)  |  677,105 (559,570 - 885,821)  |
+|  YFT  | SSB/SSB_MSY (end of projection) |             -             |       1.01 (0.5 - 1.77)       |      1.34 (0.84 - 2.04)       |
+|  YFT  | Juvenile F (end of projection)  |             -             |      3.03 (1.72 - 6.15)       |       2.13 (1.33 - 3.3)       |
+|  YFT  |      Average annual Catch       |        All fleets         |            130,000            |            110,000            |
+|  YFT  |      Average annual Catch       |            LL             |            16,850             |            14,257             |
+|  YFT  |      Average annual Catch       |           dFAD            |            50,999             |            43,153             |
+|  YFT  |      Average annual Catch       | All fleets excluding dFAD |            79,001             |            66,847             |

@@ -31,14 +31,16 @@ SSB_filt = SSB_df %>% filter(closed_flt == "None") %>% mutate(Time = lst_c_yr + 
 SSB_filt = format_modname(SSB_filt)
 
 # SS SSB values:
-SSB_SS = readRDS(file.path("SS_proj", "SS_bio_proj.rds")) 
+SSB_SS = readRDS(file.path("SS_proj", "status-quo", "SS_bio_proj.rds")) 
 SSB_SS = SSB_SS %>% filter(Yr %in% 1991:lst_c_yr)
 SSB_SS = SSB_SS %>% select(Yr, SpawnBio, model, stock) %>% na.omit
 
 # SS Forecast catch:
-ForeCatch_SS = readRDS(file.path("SS_proj", "SS_catch_proj.rds")) %>% 
+ForeCatch_SS = bind_rows(readRDS(file.path("SS_proj", "status-quo", "SS_catch_proj.rds")),
+                         readRDS(file.path("SS_proj", "tac", "SS_catch_proj.rds")))
+ForeCatch_SS = ForeCatch_SS %>% 
   mutate(Seas = as.integer(Seas), Fleet = as.integer(Fleet)) %>% 
-  filter(Yr > lst_c_yr) # Remove years <= 2024
+  filter(Yr > lst_c_yr) # Remove years <= lst_c_yr
 # Add Year column from 1 to n_projection_years:
 ForeCatch_SS = ForeCatch_SS %>% mutate(minYr = min(Yr, na.rm = TRUE)) %>% ungroup() %>%
   mutate(Year = Yr - minYr + 1)
@@ -60,7 +62,7 @@ p1 = ggplot(data = SSB_SS, aes(x = Yr, y = SpawnBio*1e-03, group = model)) +
     data = polydf,
     aes(
       xmin = xmin,
-      xmax = 2025,
+      xmax = lst_c_yr + 1,
       ymin = -Inf,
       ymax = Inf
     ),
@@ -75,8 +77,8 @@ p1 = ggplot(data = SSB_SS, aes(x = Yr, y = SpawnBio*1e-03, group = model)) +
   ylab("Spawning biomass (x1000 tonnes)") +
   theme(strip.background = element_blank()) +
   facet_wrap(~ stock, scales = "free_y")
-ggsave(filename = file.path("figures", "SSB_SS3_traj.png"), plot = p1, 
-       width = 180, height = 75, units = "mm", dpi = 300)
+ggsave(filename = file.path("figures", paste0("SSB_SS3_traj.", fig_file)), 
+       plot = p1, width = width_mm, height = 75, units = "mm", dpi = res)
 
 
 # -------------------------------------------------------------------------
@@ -95,11 +97,14 @@ ForeCatch_SS = left_join(ForeCatch_SS, Master_Fleet, by = c("stock", "Fleet"))
 ForeCatch_SS = ForeCatch_SS %>% filter(Fleet_Gr != "PS")
 # Aggregate:
 Proj_Catch = ForeCatch_SS %>% filter(Year == 1) %>% # only first year is needed
-  group_by(stock, Seas, Fleet_Gr) %>%
+  group_by(stock, Seas, ann_catch, Fleet_Gr) %>%
   summarise(Catch = sum(Catch), .groups = "drop")
 Proj_Catch = Proj_Catch %>% mutate(Seas = factor(Seas), Fleet_Gr = factor(Fleet_Gr))
 # Rename fleets:
-Proj_Catch = Proj_Catch |> mutate(Fleet_Gr = if_else(Fleet_Gr == "PSLS", "FAD", Fleet_Gr))
+Proj_Catch = Proj_Catch |> mutate(Fleet_Gr = if_else(Fleet_Gr == "PSLS", "dFAD", Fleet_Gr))
+Proj_Catch = Proj_Catch |> mutate(Fleet_Gr = if_else(Fleet_Gr == "PSFS", "FSC", Fleet_Gr))
+# Format ann catch
+Proj_Catch = Proj_Catch |> mutate(ann_catch = factor(ann_catch, levels = c("status-quo", "tac"), labels = c("Status-quo", "TAC")))
 
 p1 = ggplot(data = Proj_Catch) +
   geom_bar(aes(x = Seas, y = Catch*1e-03, fill = Fleet_Gr), position = "stack", stat = "identity") +
@@ -108,16 +113,18 @@ p1 = ggplot(data = Proj_Catch) +
   labs(x = "Season", y = "Catch (x1000 tonnes)", fill = "Fleet group:") +
   theme(legend.position = "bottom",
         strip.background = element_blank()) +
-  facet_wrap(~ stock, scales = "free_y")
-ggsave(filename = file.path("figures", "catch_seas_fleet.png"), plot = p1, 
-       width = 180, height = 100, units = "mm", dpi = 300)
+  facet_grid(stock ~ ann_catch , scales = "free_y")
+ggsave(filename = file.path("figures", paste0("catch_seas_fleet.", fig_file)), plot = p1, 
+       width = width_mm, height = 180, units = "mm", dpi = res)
 
 # -------------------------------------------------------------------------
 # Plot trajectories per config in SSB from DM:
 # Only models that passed check
 
 SSB_passed = SSB_filt %>% semi_join(pass_df %>% filter(pass), by = c("model", "stock"))
-median_dat = SSB_passed %>% group_by(Time, stock) %>% summarise(Value = median(Value), .groups = "drop")
+# Format ann catch
+SSB_passed = SSB_passed |> mutate(ann_catch = factor(ann_catch, levels = c("status-quo", "tac"), labels = c("Status-quo", "TAC")))
+median_dat = SSB_passed %>% group_by(Time, stock, ann_catch) %>% summarise(Value = median(Value), .groups = "drop")
 
 p1 = ggplot(data = SSB_passed, aes(x = Time, y = Value*1e-03, group = model)) +
   geom_line(color = "grey", alpha = 0.7) +
@@ -127,15 +134,15 @@ p1 = ggplot(data = SSB_passed, aes(x = Time, y = Value*1e-03, group = model)) +
   coord_cartesian(ylim = c(0, NA)) +
   ylab("Spawning biomass (x1000 tonnes)") +
   theme(strip.background = element_blank()) +
-  facet_wrap(~ stock, scales = "free_y")
-ggsave(filename = file.path("figures", "SSB_open_traj.png"), plot = p1, 
-       width = 180, height = 75, units = "mm", dpi = 300)
+  facet_grid(stock ~ ann_catch, scales = "free_y")
+ggsave(filename = file.path("figures", paste0("SSB_open_traj.", fig_file)), plot = p1, 
+       width = width_mm, height = 180, units = "mm", dpi = res)
 
 # -------------------------------------------------------------------------
 # Plot F redistribution strategies:
 
 # First, plot daily F (no closure):
-this_scen = 3 # select one scenario (YFT) with no closure to plot
+this_scen = 2 # select one scenario (YFT) with no closure to plot
 this_fleet = 4 # PSLS is 4 for all stocks
 this_fleet_gr = "PSLS"
 
@@ -154,8 +161,6 @@ p1 = ggplot(data = plot_df, aes(x = Time, y = Value)) +
   coord_cartesian(expand = c(1, 0, 0, 0), ylim = c(0, 1.3e-03)) +
   ggtitle("No closure") +
   theme(plot.title = element_text(hjust = 0.5, size = 11))
-ggsave(filename = file.path("figures", "ex_noclosure.png"), plot = p1, 
-       width = 120, height = 80, units = "mm", dpi = 300)
 
 # Save no closure df:
 closure_df = plot_df
@@ -207,24 +212,24 @@ p2 = ggplot(data = merged_df, aes(x = Time, y = Value, linetype = scenario)) +
 
 # Merge plots:
 p3 = gridExtra::grid.arrange(p1, p2, ncol = 2)
-ggsave(filename = file.path("figures", "ex_F_redist.png"), plot = p3, 
-       width = 170, height = 80, units = "mm", dpi = 300)
+ggsave(filename = file.path("figures", paste0("ex_F_redist.", fig_file)), plot = p3, 
+       width = width_mm, height = 80, units = "mm", dpi = res)
 
 # -------------------------------------------------------------------------
 # Make Gantt diagram projections
 
 diag_df = data.frame(Stock = c(rep("BET", times = 3), rep("SKJ", times = 3), rep("YFT", times = 3)),
-                     Type = rep(c("End of assessment", "Projections in SS3 (observed catch)",
+                     Type = rep(c("End of assessment period", "Projections in SS3 (observed catch)",
                                   "Projections in DM (catch- or F-based) and SS3 (catch-based)"), times = 3),
                      start  = as.Date(c(
-                       "2018-01-01", "2024-01-01", "2025-01-01",
-                       "2018-01-01", "2021-01-01", "2025-01-01",
-                       "2018-01-01", "2023-01-01", "2025-01-01"
+                       "2019-01-01", "2024-01-01", "2026-01-01",
+                       "2019-01-01", "2021-01-01", "2026-01-01",
+                       "2019-01-01", "2023-01-01", "2026-01-01"
                      )),
                      end = as.Date(c(
-                       "2023-12-31", "2024-12-31", "2034-12-31",
-                       "2020-12-31", "2024-12-31", "2034-12-31",
-                       "2022-12-31", "2024-12-31", "2034-12-31"
+                       "2023-12-31", "2025-12-31", "2035-12-31",
+                       "2020-12-31", "2025-12-31", "2035-12-31",
+                       "2022-12-31", "2025-12-31", "2035-12-31"
                      )))
 
 diag_df$Stock = factor(diag_df$Stock, levels = c("YFT", "SKJ", "BET"))
@@ -244,5 +249,5 @@ p1 = ggplot(diag_df) +
   theme(legend.position = "bottom",
         panel.grid.minor.x = element_blank()) +
   guides(colour = guide_legend(nrow = 3, override.aes = list(linewidth = 5))) 
-ggsave(filename = file.path("figures", "ex_proj_diag.png"), plot = p1, 
-       width = 190, height = 120, units = "mm", dpi = 300)
+ggsave(filename = file.path("figures", paste0("ex_proj_diag.", fig_file)), plot = p1, 
+       width = width_mm, height = 120, units = "mm", dpi = res)

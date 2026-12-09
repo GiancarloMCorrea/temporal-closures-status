@@ -2,9 +2,9 @@
 |:-----------------:|:---------------------------------------------------------:|:-----------:|
 |     1_PS_6385     |           Purse seine fishery from 1964 to 1985           |     PS      |
 |     2_PS_8690     |           Purse seine fishery from 1986 to 1990           |     PS      |
-|    3_PS_FSC_91    |   Purse seine fishery targeting free-schools from 1991    |    PSFS     |
-|    4_PS_FAD_91    |      Purse seine fishery operating on FADs from 1991      |     FAD     |
-|   5_PSBB_Ghana    | Ghana purse seine or baitboat fisheries operating on FADs |     FAD     |
+|    3_PS_FSC_91    |   Purse seine fishery targeting free-schools from 1991    |     FSC     |
+|    4_PS_FAD_91    |      Purse seine fishery operating on FADs from 1991      |    dFAD     |
+|   5_PSBB_Ghana    | Ghana purse seine or baitboat fisheries operating on FADs |    dFAD     |
 | 6_PSBB_SouthDakar |               Baitboat fishery South Dakar                |     BB      |
 | 7_PSBB_Dakar62-80 |      Baitboat fishery North Dakar from 1962 to 1980       |     BB      |
 |  8_PSBB_Dakar81   |          Baitboat fishery North Dakar from 1981           |     BB      |

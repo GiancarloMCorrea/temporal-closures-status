@@ -14,7 +14,7 @@ source("code/aux_functions.R")
 # -------------------------------------------------------------------------
 # Make BET fleet tables:
 
-mydat = SS_readdat(file = "SS_proj/BET/M0.26_h0.7_BAI/data.ss", verbose = FALSE)
+mydat = SS_readdat(file = "SS_proj/status-quo/BET/M0.26_h0.7_BAI/data.ss", verbose = FALSE)
 mytab = data.frame(Fleet = mydat$fleetinfo %>% filter(type == 1) %>% pull(fleetname),
                    Fleet_Group = fleet_cat[["BET"]] )
 mytab = mytab %>% mutate(Description = c("Purse seine fishery from 1964 to 1985",
@@ -41,7 +41,8 @@ mytab = mytab %>% mutate(Description = c("Purse seine fishery from 1964 to 1985"
                                          "Other fisheries"),
                          .after = "Fleet")
 # Rename fleet names:
-mytab = mytab |> mutate(Fleet_Group = if_else(Fleet_Group == "PSLS", "FAD", Fleet_Group))
+mytab = mytab |> mutate(Fleet_Group = if_else(Fleet_Group == "PSLS", "dFAD", Fleet_Group))
+mytab = mytab |> mutate(Fleet_Group = if_else(Fleet_Group == "PSFS", "FSC", Fleet_Group))
 colnames(mytab) = c("SS3 Fleet", "Description", "Fleet Group")
 tab_txt = knitr::kable(mytab,
                        align = c("c", "c", "c"),)
@@ -50,7 +51,7 @@ writeLines(tab_txt, "tables/fleet_table_bet.txt")
 # -------------------------------------------------------------------------
 # Make SKJ fleet tables:
 
-mydat = SS_readdat(file = "SS_proj/SKJ/noBuoy_25thGrowth_h0.7/data.ss_new", verbose = FALSE)
+mydat = SS_readdat(file = "SS_proj/status-quo/SKJ/noBuoy_25thGrowth_h0.7/data.ss_new", verbose = FALSE)
 mytab = data.frame(Fleet = mydat$fleetinfo %>% filter(type == 1) %>% pull(fleetname),
                    Fleet_Group = fleet_cat[["SKJ"]] )
 mytab = mytab %>% mutate(Description = c("Purse seine fishery from 1964 to 1985",
@@ -65,7 +66,8 @@ mytab = mytab %>% mutate(Description = c("Purse seine fishery from 1964 to 1985"
                                          "Longline fishery"),
                          .after = "Fleet")
 # Rename fleet names:
-mytab = mytab |> mutate(Fleet_Group = if_else(Fleet_Group == "PSLS", "FAD", Fleet_Group))
+mytab = mytab |> mutate(Fleet_Group = if_else(Fleet_Group == "PSLS", "dFAD", Fleet_Group))
+mytab = mytab |> mutate(Fleet_Group = if_else(Fleet_Group == "PSFS", "FSC", Fleet_Group))
 colnames(mytab) = c("SS3 Fleet", "Description", "Fleet Group")
 tab_txt = knitr::kable(mytab,
                        align = c("c", "c", "c"),)
@@ -74,7 +76,7 @@ writeLines(tab_txt, "tables/fleet_table_skj.txt")
 # -------------------------------------------------------------------------
 # Make YFT fleet tables:
 
-mydat = SS_readdat(file = "SS_proj/YFT/22_ref_case_highM_h07/_data_YFT_2024.dat", verbose = FALSE)
+mydat = SS_readdat(file = "SS_proj/status-quo/YFT/22_ref_case_highM_h07/_data_YFT_2024.dat", verbose = FALSE)
 mytab = data.frame(Fleet = mydat$fleetinfo %>% filter(type == 1) %>% pull(fleetname),
                    Fleet_Group = fleet_cat[["YFT"]] )
 mytab = mytab %>% mutate(Description = c("Purse seine fishery from 1964 to 1985",
@@ -98,7 +100,8 @@ mytab = mytab %>% mutate(Description = c("Purse seine fishery from 1964 to 1985"
                                          "Other fisheries"),
                          .after = "Fleet")
 # Rename fleet names:
-mytab = mytab |> mutate(Fleet_Group = if_else(Fleet_Group == "PSLS", "FAD", Fleet_Group))
+mytab = mytab |> mutate(Fleet_Group = if_else(Fleet_Group == "PSLS", "dFAD", Fleet_Group))
+mytab = mytab |> mutate(Fleet_Group = if_else(Fleet_Group == "PSFS", "FSC", Fleet_Group))
 colnames(mytab) = c("SS3 Fleet", "Description", "Fleet Group")
 tab_txt = knitr::kable(mytab,
                        align = c("c", "c", "c"),)

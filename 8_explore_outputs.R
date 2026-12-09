@@ -12,8 +12,20 @@ set_theme(theme_bw())
 source("2_set_params.R")
 source("code/aux_functions.R")
 
-# Include closure of All fleets in figures?
-remove_all = TRUE
+# Select what factors you want to plot:
+# sel_flt = c("PSLS")
+# sel_days = c(45, 59, 72, 90)
+# sel_catch = c("status-quo", "tac")
+# remove_shape = TRUE # If only one closed fleet, then remove shape legend
+# width_jit = 0.5
+# fig_code = "main"
+
+sel_flt = c("All", "PSLS", "LL")
+sel_days = c(45, 90)
+sel_catch = c("status-quo", "tac")
+remove_shape = FALSE #
+width_jit = 0.7
+fig_code = "supp"
 
 # Read scenarios:
 scen_df = readRDS(file.path("inputs", "scen_df.rds"))
@@ -23,17 +35,27 @@ pass_df = readRDS(file.path("outputs", "pass_merged.rds"))
 pass_df = left_join(pass_df,
                     scen_df %>% filter(scen %in% pass_df$scen) %>% select(scen, stock))
 
+# Filter selected scenarios:
+scen_df = bind_rows(scen_df |> filter(closed_flt %in% "None"),
+                    scen_df |> filter(closed_flt %in% sel_flt, 
+                            closed_end_day %in% sel_days,
+                            ann_catch %in% sel_catch)
+                    )
+
 # Read SSB output
-SSB_df = readRDS(file.path(dir_output, "SSB_merged.RDS"))
+SSB_df = readRDS(file.path(dir_output, "SSB_merged.RDS")) |> filter(scen %in% scen_df$scen)
 
 # Read output
-R_df = readRDS(file.path(dir_output, "R_merged.RDS"))
+R_df = readRDS(file.path(dir_output, "R_merged.RDS")) |> filter(scen %in% scen_df$scen)
 
 # Read output
-MSY_df = readRDS(file.path(dir_output, "MSY_merged.RDS"))
+juvF_df = readRDS(file.path(dir_output, "juvF_merged.RDS")) |> filter(scen %in% scen_df$scen)
 
 # Read output
-Catch_df = readRDS(file.path(dir_output, "predC_merged.RDS"))
+MSY_df = readRDS(file.path(dir_output, "MSY_merged.RDS")) |> filter(scen %in% scen_df$scen)
+
+# Read output
+Catch_df = readRDS(file.path(dir_output, "predC_merged.RDS")) |> filter(scen %in% scen_df$scen)
 
 # -------------------------------------------------------------------------
 # Plot SSB final projection day
@@ -64,12 +86,12 @@ plot_df3 = plot_df3 %>% mutate(perc_diff = ((Value - Value_open)/Value_open)*100
 # Replace Inf or NaN with NA (this should not happen)
 plot_df3 = plot_df3 %>% mutate(perc_diff = if_else(is.nan(perc_diff)|is.infinite(perc_diff), NA, perc_diff))
 # Format df:
-plot_df3 = format_df(plot_df3, remove_all = remove_all)
+plot_df3 = format_df(plot_df3)
 
 # Make plot:
-p1 = my_summ_plot(my_data = plot_df3, var_label = "spawning biomass")
-ggsave(filename = file.path("figures", "SSB_endyr_perc.png"), plot = p1, 
-       width = 190, height = 150, units = "mm", dpi = 300)
+p1 = my_summ_plot(my_data = plot_df3, var_label = "end-of-projection SSB", remove_shape = remove_shape, width_1 = width_jit)
+ggsave(filename = file.path("figures", paste0(fig_code, "_endSSB", ".", fig_file)), plot = p1, 
+       width = width_mm, height = 160, units = "mm", dpi = res)
 
 
 # -------------------------------------------------------------------------
@@ -100,9 +122,9 @@ plot_df3 = plot_df3 %>% mutate(perc_diff = if_else(is.nan(perc_diff)|is.infinite
 plot_df3 = format_df(plot_df3)
 
 # Make plot:
-p2 = my_summ_plot(my_data = plot_df3, var_label = "spawning biomass")
-ggsave(filename = file.path("figures", "SSB_mean_perc.png"), plot = p2, 
-       width = 190, height = 150, units = "mm", dpi = 300)
+p2 = my_summ_plot(my_data = plot_df3, var_label = "average SSB", remove_shape = remove_shape, width_1 = width_jit)
+ggsave(filename = file.path("figures", paste0(fig_code, "_avgSSB", ".", fig_file)), plot = p2, 
+       width = width_mm, height = 160, units = "mm", dpi = res)
 
 # -------------------------------------------------------------------------
 # Plot Total Biomass gain after closure:
@@ -224,9 +246,9 @@ plot_df3 = plot_df3 %>% mutate(perc_diff = if_else(is.nan(perc_diff)|is.infinite
 plot_df3 = format_df(plot_df3)
 
 # Make plot:
-p3 = my_summ_plot(my_data = plot_df3, var_label = "recruitment")
-ggsave(filename = file.path("figures", "R_mean_perc.png"), plot = p3, 
-       width = 190, height = 150, units = "mm", dpi = 300)
+p3 = my_summ_plot(my_data = plot_df3, var_label = "average recruitment", remove_shape = remove_shape, width_1 = width_jit)
+ggsave(filename = file.path("figures", paste0(fig_code, "_avgR", ".", fig_file)), plot = p3, 
+       width = width_mm, height = 160, units = "mm", dpi = res)
 
 # -------------------------------------------------------------------------
 # Plot SSB_MSY and MSY final projection year
@@ -252,15 +274,15 @@ plot_df3 = plot_df3 %>% mutate(perc_diff = if_else(is.nan(perc_diff)|is.infinite
 plot_df3 = format_df(plot_df3)
 
 # Make plot MSY:
-p4 = my_summ_plot(my_data = plot_df3 %>% filter(type == "MSY"), var_label = "MSY")
-ggsave(filename = file.path("figures", "MSY_perc.png"), plot = p4, 
-       width = 190, height = 150, units = "mm", dpi = 300)
+p4 = my_summ_plot(my_data = plot_df3 %>% filter(type == "MSY"), var_label = "end-of-projection MSY", remove_shape = remove_shape, width_1 = width_jit)
+ggsave(filename = file.path("figures", paste0(fig_code, "_endMSY", ".", fig_file)), plot = p4, 
+       width = width_mm, height = 160, units = "mm", dpi = res)
 
 
 # Make plot SSB_MSY:
-p5 = my_summ_plot(my_data = plot_df3 %>% filter(type == "SSB_MSY"), var_label = "SSB at MSY")
-ggsave(filename = file.path("figures", "SSBMSY_perc.png"), plot = p5, 
-       width = 190, height = 150, units = "mm", dpi = 300)
+p5 = my_summ_plot(my_data = plot_df3 %>% filter(type == "SSB_MSY"), var_label = "end-of-projection SSB_MSY", remove_shape = remove_shape, width_1 = width_jit)
+ggsave(filename = file.path("figures", paste0(fig_code, "_endSSBMSY", ".", fig_file)), plot = p5, 
+       width = width_mm, height = 160, units = "mm", dpi = res)
 
 # -------------------------------------------------------------------------
 # Plot SSB/SSB_MSY final projection year
@@ -291,9 +313,41 @@ plot_df3 = plot_df3 %>% mutate(perc_diff = if_else(is.nan(perc_diff)|is.infinite
 plot_df3 = format_df(plot_df3)
 
 # Make plot:
-p6 = my_summ_plot(my_data = plot_df3, var_label = "SSB/SSB_MSY")
-ggsave(filename = file.path("figures", "SSB_SSBMSY_perc.png"), plot = p6, 
-       width = 190, height = 150, units = "mm", dpi = 300)
+p6 = my_summ_plot(my_data = plot_df3, var_label = "end-of-projection SSB/SSB_MSY", remove_shape = remove_shape, width_1 = width_jit)
+ggsave(filename = file.path("figures", paste0(fig_code, "_endSSBSSBMSY", ".", fig_file)), plot = p6, 
+       width = width_mm, height = 160, units = "mm", dpi = res)
+
+# -------------------------------------------------------------------------
+# Plot juvF
+
+# Calculate end of proj juv F:
+plot_df = juvF_df %>% filter(Year == n_yrs) |> select(-Year)
+# Add scenario information:
+plot_df = plot_df %>% left_join(scen_df, by = "scen")
+# Filter passed:
+plot_df = plot_df %>% semi_join(pass_df %>% filter(pass), by = c("model", "stock"))
+
+# First, create data frame for "None" fishery closed:
+plot_df1 = plot_df %>% filter(closed_flt == "None")
+# Second, create data frame for some kind of closure:
+plot_df2 = plot_df %>% filter(closed_flt != "None")
+
+# Attach no closure values to closure data.frame:
+plot_df3 = left_join(plot_df2, plot_df1 %>% select(model, stock, ann_catch, Value) %>% rename(Value_open = Value),
+                     by = c("model", "stock", "ann_catch"))
+# Calculate % increase due to closure with respect to no closure scenario:
+plot_df3 = plot_df3 %>% mutate(perc_diff = ((Value - Value_open)/Value_open)*100)
+# Replace Inf or NaN with NA (this should not happen)
+plot_df3 = plot_df3 %>% mutate(perc_diff = if_else(is.nan(perc_diff)|is.infinite(perc_diff), NA, perc_diff))
+# Format df:
+plot_df3 = format_df(plot_df3)
+# Remove SKJ because not needed
+plot_df3 = plot_df3 |> filter(stock != "SKJ")
+
+# Make plot:
+p7 = my_summ_plot(my_data = plot_df3, var_label = "end-of-projection juvenile F", remove_shape = remove_shape, width_1 = width_jit)
+ggsave(filename = file.path("figures", paste0(fig_code, "_endJuvF", ".", fig_file)), plot = p7, 
+       width = width_mm, height = 140, units = "mm", dpi = res)
 
 # -------------------------------------------------------------------------
 # Annual average catch changes:
@@ -352,9 +406,9 @@ plot_merged = bind_rows(plot_df3, plot_df6)
 plot_merged = format_df(plot_merged)
 
 # Make plot:
-p7 = my_summ_plot(my_data = plot_merged, var_label = "annual catch")
-ggsave(filename = file.path("figures", "AnnCatch_perc.png"), plot = p7, 
-       width = 190, height = 150, units = "mm", dpi = 300)
+p8 = my_summ_plot(my_data = plot_merged, var_label = "annual catch", remove_shape = remove_shape, width_1 = width_jit)
+ggsave(filename = file.path("figures", paste0(fig_code, "_avgCatchClosed", ".", fig_file)), plot = p8, 
+       width = width_mm, height = 160, units = "mm", dpi = res)
 
 # -------------------------------------------------------------------------
 # Average gain in annual catch of open fleets due to PSLS closure:
@@ -379,11 +433,11 @@ plot_df3 = plot_df3 %>% mutate(perc_diff = ((Value - Value_open)/Value_open)*100
 # Replace Inf or NaN with NA (this should not happen)
 plot_df3 = plot_df3 %>% mutate(perc_diff = if_else(is.nan(perc_diff)|is.infinite(perc_diff), NA, perc_diff))
 # Add closure type:
-plot_df3 = plot_df3 %>% mutate(closed_flt = "Rest")
+plot_df3 = plot_df3 %>% mutate(closed_flt = "dFAD") # does not matter the fleet here
 # Format df:
 plot_df4 = format_df(plot_df3)
 
 # Make plot:
-p8 = my_summ_plot(my_data = plot_df4, var_label = "annual catch (All fleets excluding FAD)", remove_x = TRUE)
-ggsave(filename = file.path("figures", "AnnCatch_open_perc.png"), plot = p8, 
-       width = 190, height = 150, units = "mm", dpi = 300)
+p9 = my_summ_plot(my_data = plot_df4, var_label = "annual catch (all fleets excluding dFAD)", remove_shape = remove_shape, width_1 = width_jit)
+ggsave(filename = file.path("figures", paste0(fig_code, "_avgCatchOpen", ".", fig_file)), plot = p9, 
+       width = width_mm, height = 160, units = "mm", dpi = res)

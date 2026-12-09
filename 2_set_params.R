@@ -94,3 +94,9 @@ fleet_cat = list("BET" = c(rep("PS", times = 2),
 #                "YFT" = "22_ref_case_midM_h08",
 #                "SKJ" = "noBuoy_50thGrowth_h0.8")
 mod_config = NULL
+
+# -------------------------------------------------------------------------
+# Parameters to save plots:
+width_mm = 190
+res = 300
+fig_file = "png"

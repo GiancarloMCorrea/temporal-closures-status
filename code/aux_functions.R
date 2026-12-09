@@ -157,15 +157,16 @@ BH_fun = function(R_0, SSB_0, h_par, SSB_val) {
 
 # -------------------------------------------------------------------------
 # Format DF for plotting:
-format_df = function(my_df, remove_all = TRUE) {
-  
-  if(remove_all) {
-    my_df = my_df |> filter(!(closed_flt %in% "All"))
-  }
+format_df = function(my_df) {
   
   # Rename PSLS to FAD:
-  my_df = my_df |> mutate(closed_flt = if_else(closed_flt == "PSLS", "FAD", closed_flt))
-  
+  my_df = my_df |> mutate(closed_flt = if_else(closed_flt == "PSLS", "dFAD", closed_flt))
+  # Levels fleets:
+  my_df = my_df |> mutate(closed_flt = factor(closed_flt, levels = c("dFAD", "All", "LL")))
+  # Stocks:
+  my_df = my_df |> mutate(stock = factor(stock, levels = c("BET", "YFT", "SKJ")))
+  # Annual catch:
+  my_df = my_df |> mutate(ann_catch = factor(ann_catch, levels = c("status-quo", "tac"), labels = c("Status-quo", "TAC")))
   # Redistribution as percentage:
   my_df = my_df %>% mutate(catch_dist_prop = catch_dist_prop*100)
   # Filter redistribution type:
@@ -537,11 +538,12 @@ SS_yield_curve = function(Fmult_vec = seq(0, 2, length.out = 40),
 # -------------------------------------------------------------------------
 # Make plot difference with points, median, and quantiles:
 
-my_summ_plot = function(my_data, var_label = "SSB", remove_x = FALSE) {
+my_summ_plot = function(my_data, var_label = "SSB", remove_shape = FALSE, width_1 = 0.5) {
 
   summary_dat <- my_data %>%
     group_by(
       stock,
+      ann_catch,
       closed_qtr,
       closed_flt,
       closed_end_day,
@@ -554,38 +556,65 @@ my_summ_plot = function(my_data, var_label = "SSB", remove_x = FALSE) {
       .groups = "drop"
     )
   
-  # Define width in jitter:
-  width_1 = 0.7
+  # y-limits per stock, based on what is actually plotted (q05 / q95),
+  # with a small expansion
+  stock_lims <- summary_dat %>%
+    group_by(stock) %>%
+    summarise(
+      lo = min(q05, na.rm = TRUE),
+      hi = max(q95, na.rm = TRUE),
+      .groups = "drop"
+    ) %>%
+    mutate(
+      pad = 0.05 * (hi - lo),
+      lo = lo - pad,
+      hi = hi + pad
+    )
+  
+  # Row order in facet_nested follows stock then ann_catch, so build one
+  # scale per row (stock x ann_catch combination), in that order
+  row_combos <- summary_dat %>%
+    distinct(stock, ann_catch) %>%
+    arrange(stock, ann_catch) %>%
+    left_join(stock_lims, by = "stock")
+  
+  y_scales <- lapply(seq_len(nrow(row_combos)), function(i) {
+    scale_y_continuous(
+      limits = c(row_combos$lo[i], row_combos$hi[i]),
+      breaks = \(x) pretty(x),
+      expand = expansion(mult = 0)
+    )
+  })
   
   # Make plot:
   p1 = ggplot(
       data = my_data,
       aes(
-        x = closed_flt,
+        x = catch_dist_prop,
         y = perc_diff,
-        colour = catch_dist_prop,
-        shape = closed_end_day,
-        group = interaction(catch_dist_prop, closed_end_day)
+        colour = closed_end_day,
+        shape = closed_flt,
+        group = interaction(closed_flt, closed_end_day)
       )
     ) +
     # All assessment-grid models
-    geom_point(
-      position = position_jitterdodge(
-        jitter.width = 0.1,
-        dodge.width = width_1
-      ),
-      alpha = 0.20,
-      size = 1
-    ) +
+    # geom_point(
+    #   position = position_jitterdodge(
+    #     jitter.width = 0.1,
+    #     dodge.width = width_1
+    #   ),
+    #   alpha = 0.20,
+    #   size = 1
+    # ) +
     # 5th–95th percentile across models
     geom_errorbar(
       data = summary_dat,
       aes(
-        x = closed_flt,
+        x = catch_dist_prop,
         ymin = q05,
         ymax = q95,
-        colour = catch_dist_prop,
-        group = interaction(catch_dist_prop, closed_end_day)
+        colour = closed_end_day,
+        group = interaction(closed_flt, closed_end_day)
       ),
       position = position_dodge(width = width_1),
       width = 0,
@@ -596,52 +625,61 @@ my_summ_plot = function(my_data, var_label = "SSB", remove_x = FALSE) {
     geom_point(
       data = summary_dat,
       aes(
-        x = closed_flt,
+        x = catch_dist_prop,
         y = median,
-        colour = catch_dist_prop,
-        shape = closed_end_day,
-        group = interaction(catch_dist_prop, closed_end_day)
+        colour = closed_end_day,
+        shape = closed_flt,
+        group = interaction(closed_flt, closed_end_day)
       ),
       position = position_dodge(width = width_1),
       size = 2,
       inherit.aes = FALSE
     ) +
-    scale_colour_manual(
-      values = c(
-        "0"   = "#0072B2",  # blue
-        "50"  = "#E69F00",  # orange
-        "100" = "#D55E00"   # vermillion
-      )
-    ) +
+    scale_color_manual(values = c(
+      "45" = "#30598a",
+      "59" = "#72bfed",
+      "72" = "#e27a37",
+      "90" = "#f1b873"
+    )) +    
     geom_hline(
       yintercept = 0,
       linetype = "dashed",
       colour = "grey40"
     ) +
-    facet_grid2(stock ~ closed_qtr, scales = "free_y") +
+    scale_y_continuous(breaks = \(x) pretty(x)) +
+    # facet_grid2(stock ~ closed_qtr, scales = "free_y") +
+    facet_nested(stock + ann_catch ~ closed_qtr,
+                 scales = "free_y",
+                 independent = "none") +
+    facetted_pos_scales(y = y_scales) +
     labs(
-      x = "Closed fleet group",
+      x = "F redistribution (%)",
       y = paste0("Change in ", var_label, " (%)"),
-      colour = "F redistribution (%):",
-      shape = "Number of closed days:"
+      shape = "Closed fleet group:",
+      colour = "Number of closed days:"
     ) +
     theme_bw() +
+    guides(
+      colour = guide_legend(order = 1),
+      shape  = guide_legend(order = 2)
+    ) +
     theme(
       legend.position = "bottom",
+      legend.box = "vertical",
+      legend.spacing.y = unit(0, "pt"),
+      legend.margin = margin(0, 0, 0, 0),
+      strip.background = element_rect(
+        fill = "transparent",
+        colour = "black"
+      ),
       panel.grid.minor = element_blank(),
-      strip.background = element_blank(),
       strip.text = element_text(size = 10, face = "bold"),
-      axis.text.x = element_text(angle = 90, hjust = 1, size = 9),
       axis.text.y = element_text(size = 9)
     )
   
-  if(remove_x) {
+  if(remove_shape) {
     p1 = p1 + 
-      theme(
-        axis.title.x = element_blank(),
-        axis.text.x = element_blank(),
-        axis.ticks.x = element_blank()
-      )
+      guides(shape = "none")
   }
 
   return(p1)

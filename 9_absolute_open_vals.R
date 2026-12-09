@@ -27,6 +27,9 @@ SSB_df = readRDS(file.path(dir_output, "SSB_merged.RDS"))
 R_df = readRDS(file.path(dir_output, "R_merged.RDS"))
 
 # Read output
+juvF_df = readRDS(file.path(dir_output, "juvF_merged.RDS"))
+
+# Read output
 MSY_df = readRDS(file.path(dir_output, "MSY_merged.RDS"))
 
 # Read output
@@ -48,7 +51,7 @@ plot_df1 = plot_df %>% filter(closed_flt == "None")
 plot_ssb_open = plot_df1 # saved for later
 
 # Save No closure in table:
-tab1 = plot_df1 %>% group_by(stock) %>% 
+tab1 = plot_df1 %>% group_by(stock, ann_catch) %>% 
            summarise(Q50 = format(round(median(Value)), big.mark = ",", scientific = FALSE, trim = TRUE, drop0trailing = TRUE),
                      Q05 = format(round(quantile(Value, probs = 0.05)), big.mark = ",", scientific = FALSE, trim = TRUE, drop0trailing = TRUE),
                      Q95 = format(round(quantile(Value, probs = 0.95)), big.mark = ",", scientific = FALSE, trim = TRUE, drop0trailing = TRUE),
@@ -56,7 +59,7 @@ tab1 = plot_df1 %>% group_by(stock) %>%
            mutate(Variable = "SSB (end of projection)", 
                   "Fleet group" = "-",
                   Quant = paste0(Q50, " (", Q05, " - ", Q95, ")")) %>% 
-  select(c("stock", "Variable", "Fleet group", "Quant"))
+  select(c("stock", "ann_catch", "Variable", "Fleet group", "Quant"))
 
 # -------------------------------------------------------------------------
 # Mean R
@@ -74,7 +77,7 @@ plot_df = plot_df %>% semi_join(pass_df %>% filter(pass), by = c("model", "stock
 plot_df1 = plot_df %>% filter(closed_flt == "None")
 
 # Save No closure in table:
-tab2 = plot_df1 %>% group_by(stock) %>% 
+tab2 = plot_df1 %>% group_by(stock, ann_catch) %>% 
   summarise(Q50 = format(round(median(Value)), big.mark = ",", scientific = FALSE, trim = TRUE, drop0trailing = TRUE),
             Q05 = format(round(quantile(Value, probs = 0.05)), big.mark = ",", scientific = FALSE, trim = TRUE, drop0trailing = TRUE),
             Q95 = format(round(quantile(Value, probs = 0.95)), big.mark = ",", scientific = FALSE, trim = TRUE, drop0trailing = TRUE),
@@ -82,7 +85,7 @@ tab2 = plot_df1 %>% group_by(stock) %>%
   mutate(Variable = "Average recruitment", 
          "Fleet group" = "-",
          Quant = paste0(Q50, " (", Q05, " - ", Q95, ")")) %>% 
-  select(c("stock", "Variable", "Fleet group", "Quant"))
+  select(c("stock", "ann_catch", "Variable", "Fleet group", "Quant"))
 
 # -------------------------------------------------------------------------
 # SSB_msy and MSY (end of projection)
@@ -96,7 +99,7 @@ plot_df = plot_df %>% semi_join(pass_df %>% filter(pass), by = c("model", "stock
 # First, create data frame for "None" fishery closed:
 plot_df1 = plot_df %>% filter(closed_flt == "None")
 
-tab3 = plot_df1 %>% filter(type == "MSY") %>% group_by(stock) %>% 
+tab3 = plot_df1 %>% filter(type == "MSY") %>% group_by(stock, ann_catch) %>% 
   summarise(Q50 = format(round(median(value)), big.mark = ",", scientific = FALSE, trim = TRUE, drop0trailing = TRUE),
             Q05 = format(round(quantile(value, probs = 0.05)), big.mark = ",", scientific = FALSE, trim = TRUE, drop0trailing = TRUE),
             Q95 = format(round(quantile(value, probs = 0.95)), big.mark = ",", scientific = FALSE, trim = TRUE, drop0trailing = TRUE),
@@ -104,10 +107,10 @@ tab3 = plot_df1 %>% filter(type == "MSY") %>% group_by(stock) %>%
   mutate(Variable = "MSY (end of projection)", 
          "Fleet group" = "-",
          Quant = paste0(Q50, " (", Q05, " - ", Q95, ")")) %>% 
-  select(c("stock", "Variable", "Fleet group", "Quant"))
+  select(c("stock", "ann_catch", "Variable", "Fleet group", "Quant"))
 
 
-tab4 = plot_df1 %>% filter(type == "SSB_MSY") %>% group_by(stock) %>% 
+tab4 = plot_df1 %>% filter(type == "SSB_MSY") %>% group_by(stock, ann_catch) %>% 
   summarise(Q50 = format(round(median(value)), big.mark = ",", scientific = FALSE, trim = TRUE, drop0trailing = TRUE),
             Q05 = format(round(quantile(value, probs = 0.05)), big.mark = ",", scientific = FALSE, trim = TRUE, drop0trailing = TRUE),
             Q95 = format(round(quantile(value, probs = 0.95)), big.mark = ",", scientific = FALSE, trim = TRUE, drop0trailing = TRUE),
@@ -115,7 +118,7 @@ tab4 = plot_df1 %>% filter(type == "SSB_MSY") %>% group_by(stock) %>%
   mutate(Variable = "SSB_MSY (end of projection)", 
          "Fleet group" = "-",
          Quant = paste0(Q50, " (", Q05, " - ", Q95, ")")) %>% 
-  select(c("stock", "Variable", "Fleet group", "Quant"))
+  select(c("stock", "ann_catch", "Variable", "Fleet group", "Quant"))
 
 
 # -------------------------------------------------------------------------
@@ -132,7 +135,7 @@ plot_df1 = plot_df %>% filter(closed_flt == "None")
 plot_df1 = left_join(plot_df1, plot_ssb_open)
 plot_df1 = plot_df1 %>% mutate(Value = Value/value) %>% select(-value)
 
-tab5 = plot_df1 %>% group_by(stock) %>% 
+tab5 = plot_df1 %>% group_by(stock, ann_catch) %>% 
   summarise(Q50 = round(median(Value), digits = 2),
             Q05 = round(quantile(Value, probs = 0.05), digits = 2),
             Q95 = round(quantile(Value, probs = 0.95), digits = 2),
@@ -140,7 +143,32 @@ tab5 = plot_df1 %>% group_by(stock) %>%
   mutate(Variable = "SSB/SSB_MSY (end of projection)", 
          "Fleet group" = "-",
          Quant = paste0(Q50, " (", Q05, " - ", Q95, ")")) %>% 
-  select(c("stock", "Variable", "Fleet group", "Quant"))
+  select(c("stock", "ann_catch",  "Variable", "Fleet group", "Quant"))
+
+# -------------------------------------------------------------------------
+# F: last year
+plot_df = juvF_df %>% filter(Year == n_yrs)
+# Add scenario information:
+plot_df = plot_df %>% left_join(scen_df, by = "scen")
+
+# Filter passed:
+plot_df = plot_df %>% semi_join(pass_df %>% filter(pass), by = c("model", "stock"))
+
+# First, create data frame for "None" fishery closed:
+plot_df1 = plot_df %>% filter(closed_flt == "None")
+
+# Save No closure in table:
+tab6 = plot_df1 %>% group_by(stock, ann_catch) %>% 
+  summarise(Q50 = format(round(median(Value), digits = 2), big.mark = ",", scientific = FALSE, trim = TRUE, drop0trailing = TRUE),
+            Q05 = format(round(quantile(Value, probs = 0.05), digits = 2), big.mark = ",", scientific = FALSE, trim = TRUE, drop0trailing = TRUE),
+            Q95 = format(round(quantile(Value, probs = 0.95), digits = 2), big.mark = ",", scientific = FALSE, trim = TRUE, drop0trailing = TRUE),
+            .groups = "drop") %>%
+  mutate(Variable = "Juvenile F (end of projection)", 
+         "Fleet group" = "-",
+         Quant = paste0(Q50, " (", Q05, " - ", Q95, ")")) %>% 
+  select(c("stock", "ann_catch", "Variable", "Fleet group", "Quant"))
+# Remove SKJ:
+tab6 = tab6 |> filter(stock != "SKJ")
 
 # -------------------------------------------------------------------------
 # Annual Catch (Closed Fleet)
@@ -149,37 +177,38 @@ Catch_df = Catch_df %>% left_join(scen_df, by = "scen")
 Catch_df = Catch_df %>% semi_join(pass_df %>% filter(pass), by = c("model", "stock"))
 
 # Fleet specific:
-Catch_df1 = Catch_df %>% filter(scen %in% 1:3, 
+none_scen = scen_df |> filter(closed_flt == "None") |> pull(scen)
+Catch_df1 = Catch_df %>% filter(scen %in% none_scen, 
                                 Year == n_yrs,
                                 Fleet_Gr %in% c("LL", "PSLS")) %>% 
   group_by(Fleet_Gr, scen, model) %>%
   summarise(Value = sum(Value), .groups = "drop")
 # All Fleet:
-Catch_df2 = Catch_df %>% filter(scen %in% 1:3, Year == n_yrs) %>% 
+Catch_df2 = Catch_df %>% filter(scen %in% none_scen, Year == n_yrs) %>% 
   group_by(scen, model) %>%
   summarise(Value = sum(Value), .groups = "drop") %>% mutate(Fleet_Gr = "All")
 # Merge:
 Catch_merged = bind_rows(Catch_df1, Catch_df2)
 Catch_merged = Catch_merged %>% left_join(scen_df, by = "scen")
 # Over model configs:
-Catch_merged = Catch_merged %>% group_by(stock, Fleet_Gr) %>%
+Catch_merged = Catch_merged %>% group_by(stock, ann_catch, Fleet_Gr) %>%
   summarise(Value = round(median(Value)), .groups = "drop")
 
 # Rename fleet labels
 Catch_merged = Catch_merged |> mutate(Fleet_Gr = if_else(Fleet_Gr == "All", "All fleets", Fleet_Gr))
-Catch_merged = Catch_merged |> mutate(Fleet_Gr = if_else(Fleet_Gr == "PSLS", "FAD", Fleet_Gr))
+Catch_merged = Catch_merged |> mutate(Fleet_Gr = if_else(Fleet_Gr == "PSLS", "dFAD", Fleet_Gr))
 
 # Rename:
-tab6 = Catch_merged %>% rename("Fleet group" = Fleet_Gr) %>% 
+tab7 = Catch_merged %>% rename("Fleet group" = Fleet_Gr) %>% 
   mutate(Variable = "Average annual Catch",
          Quant = format(round(Value), big.mark = ",", scientific = FALSE, trim = TRUE, drop0trailing = TRUE)) %>% 
-  select(c("stock", "Variable", "Fleet group", "Quant"))
+  select(c("stock", "ann_catch", "Variable", "Fleet group", "Quant"))
 
 # -------------------------------------------------------------------------
 # Annual Catch (excluding PSLS)
 
 # Fleet specific:
-Catch_df1 = Catch_df %>% filter(scen %in% 1:3, 
+Catch_df1 = Catch_df %>% filter(scen %in% none_scen, 
                                 Year == n_yrs,
                                 Fleet_Gr != c("PSLS")) %>% 
   group_by(scen, model) %>%
@@ -187,21 +216,28 @@ Catch_df1 = Catch_df %>% filter(scen %in% 1:3,
 # Merge:
 Catch_merged = Catch_df1 %>% left_join(scen_df, by = "scen")
 # Over model configs:
-Catch_merged = Catch_merged %>% group_by(stock) %>%
+Catch_merged = Catch_merged %>% group_by(stock, ann_catch) %>%
   summarise(Value = round(median(Value)), .groups = "drop")
 # Rename:
-tab7 = Catch_merged %>% mutate(Variable = "Average annual Catch",
-                               "Fleet group" = "All fleets excluding FAD",
+tab8 = Catch_merged %>% mutate(Variable = "Average annual Catch",
+                               "Fleet group" = "All fleets excluding dFAD",
                                Quant = format(round(Value), big.mark = ",", scientific = FALSE, trim = TRUE, drop0trailing = TRUE)) %>% 
-  select(c("stock", "Variable", "Fleet group", "Quant"))
+  select(c("stock", "ann_catch", "Variable", "Fleet group", "Quant"))
 
 # -------------------------------------------------------------------------
 # Merge tables:
-merged_tab = bind_rows(tab1, tab2, tab3, tab4, tab5, tab6, tab7)
+merged_tab = bind_rows(tab1, tab2, tab3, tab4, tab5, tab6, tab7, tab8)
 # Wider:
-merged_tab = merged_tab %>% pivot_wider(names_from = "stock", values_from = "Quant")
+merged_tab = merged_tab %>% pivot_wider(names_from = "ann_catch", values_from = "Quant")
+# Arrange:
+merged_tab = merged_tab |> arrange(stock)
+# Rename:
+merged_tab = merged_tab |> rename(Stock = stock,
+                                  "Status-quo" = "status-quo",
+                                  TAC = tac)
 
 # Save:
+options(knitr.kable.NA = '-')
 tab_txt = knitr::kable(merged_tab,
                        align = rep("c", times = 5))
 writeLines(tab_txt, "tables/absolute_open_scen.txt")
